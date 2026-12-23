@@ -89,10 +89,10 @@
 
 | Маршрут | Страница | Доступ | Назначение |
 |---|---|---|---|
-| `/login` | LoginPage | публичная | Вход по `username/password`, получение JWT, редирект на `/runs` |
-| `/` | — | защищённый | Редирект на `/runs` |
-| `/runs` | RunsPage | защищённая | История запусков, статусы, запуск парсера, пагинация |
-| `/runs/:id` | RunDetailPage | защищённая | Карточка запуска: статус/прогресс/этапы, live-логи по WS, отмена, товары запуска, экспорт CSV/XLSX |
+| `/login` | LoginPage | публичная | Вход по `username/password`, получение JWT, редирект на `/parsing` |
+| `/` | — | защищённый | Редирект на `/parsing` |
+| `/parsing` | ParsingPage | защищённая | История запусков парсера, статусы, запуск, пагинация |
+| `/parsing/:id` | ParsingRunPage | защищённая | Карточка запуска: статус/прогресс/этапы, live-логи по WS, отмена, товары запуска, экспорт CSV/XLSX |
 | `/items` | ItemsPage | защищённая | Все товары: фильтры `run_id`, `source_id`, поиск `q`, серверная пагинация, таблица, drawer с деталями |
 | `/sources` | SourcesPage | защищённая | Список источников и их параметров (read-only) |
 | `*` | NotFoundPage | любая | 404 |
@@ -102,7 +102,7 @@
 
 ### 4.1. Общий layout (AppLayout)
 
-- Боковое меню (или верхняя навигация): **Запуски** (`/runs`), **Товары** (`/items`), **Источники** (`/sources`). Пункты будущих разделов (RAG-карточки, рассылка/Битрикс24, планировщик) пока не добавляем — решим позже.
+- Боковое меню (или верхняя навигация): **Парсинг** (`/parsing`), **Товары** (`/items`), **Источники** (`/sources`). Пункты будущих разделов (RAG-карточки, рассылка/Битрикс24, планировщик) пока не добавляем — решим позже.
 - Шапка: название раздела/хлебные крошки (при необходимости), имя администратора (`GET /auth/me`), кнопка выхода (очистить токен → `/login`).
 - **Переключатель темы** (солнце/луна): светлая/тёмная, через `ConfigProvider` Ant Design Vue (`theme.defaultAlgorithm` / `theme.darkAlgorithm`). Выбор сохраняется в `localStorage`, при первом входе учитывается `prefers-color-scheme`. Тема не влияет на авторизацию.
 - Глобальные уведомления Ant Design Vue (`message`/`notification`), глобальная обработка ошибок Vue (`app.config.errorHandler` / `onErrorCaptured`).
@@ -111,21 +111,21 @@
 
 - Центрированная карточка: логотип/название «Parser Frontend», форма `username` + `password` (Ant Design Vue `Form`, `Input`, `Input.Password`, `Button`).
 - Валидация обязательных полей; состояние загрузки на кнопке; блокировка повторной отправки.
-- `POST /auth/login` → `{access_token}` сохраняется в `sessionStorage` (Pinia auth-store + синхронизация с `sessionStorage`), затем загружается `GET /auth/me` и выполняется переход на `/runs` (или на маршрут, куда пользователь шёл до редиректа).
+- `POST /auth/login` → `{access_token}` сохраняется в `sessionStorage` (Pinia auth-store + синхронизация с `sessionStorage`), затем загружается `GET /auth/me` и выполняется переход на `/parsing` (или на маршрут, куда пользователь шёл до редиректа).
 - Ошибка 401/сети показывается понятным сообщением (например, «Неверный логин или пароль»).
-- Если токен уже есть — редирект на `/runs` (с проверкой токена через `/auth/me`).
+- Если токен уже есть — редирект на `/parsing` (с проверкой токена через `/auth/me`).
 - Переключатель темы доступен и на странице входа (небольшая кнопка в углу).
 
-### 4.3. RunsPage (`/runs`)
+### 4.3. ParsingPage (`/parsing`)
 
-- Заголовок «Запуски» и кнопка **«Запустить парсер»**.
+- Заголовок «Парсинг» и кнопка **«Запустить парсер»**.
 - Таблица запусков (Ant Design Vue `Table`):
   - `ID`;
   - статус — цветной бейдж (`queued`, `running`, `completed`, `failed`, `cancelled`);
   - `trigger`;
   - создан (`created_at`), время работы (разница `started_at`/`finished_at`, если есть);
   - страниц/товаров/ошибок (`pages_processed`, `items_found`, `errors_count`);
-  - действие «Открыть» → `/runs/:id` (клик по строке — тоже переход).
+  - действие «Открыть» → `/parsing/:id` (клик по строке — тоже переход).
 - Серверная пагинация `GET /runs?limit=20&offset=0`; отображение общего количества.
 - Автообновление списка (`refetchInterval`), пока есть запуски в `queued`/`running`; ручная кнопка «Обновить».
 - Состояния: загрузка, пустой список, ошибка (с кнопкой «Повторить»).
@@ -134,12 +134,12 @@
   - по умолчанию отмечены все включённые источники; пользователь может снять лишние;
   - кнопка «Запустить»: `POST /runs` с `{"source_keys": [...]}`; если ничего не выбрано — по логике backend уйдут все включённые источники (можно отправлять `{}` или пустой список — уточнить при реализации);
   - при `503` показать ошибку «Очередь недоступна»;
-  - при успехе — переход на `/runs/{id}`;
+  - при успехе — переход на `/parsing/{id}`;
   - состояние загрузки и блокировка кнопки во время запроса.
 
-### 4.4. RunDetailPage (`/runs/:id`)
+### 4.4. ParsingRunPage (`/parsing/:id`)
 
-- Шапка: кнопка «Назад к запускам», `Запуск #ID`, статус-бейдж, кнопка **«Отменить»** (активна только для `queued`/`running`; вызов `POST /runs/{id}/cancel`, подтверждение; после отмены/запроса — обновить данные).
+- Шапка: кнопка «Назад к парсингу», `Запуск #ID`, статус-бейдж, кнопка **«Отменить»** (активна только для `queued`/`running`; вызов `POST /runs/{id}/cancel`, подтверждение; после отмены/запроса — обновить данные).
 - Карточка прогресса:
   - статус, источник/этап (из WS-события `stage` — какой источник сейчас обрабатывается);
   - счётчики: страниц обработано, товаров найдено, ошибок;
@@ -203,7 +203,7 @@
 
 ### 4.7. NotFoundPage (`*`)
 
-- Сообщение «Страница не найдена» (Ant Design Vue `Result`), кнопка/ссылка «На главную» → `/runs`.
+- Сообщение «Страница не найдена» (Ant Design Vue `Result`), кнопка/ссылка «На главную» → `/parsing`.
 
 ---
 
@@ -219,8 +219,8 @@ parser-frontend/
       styles/
     pages/
       LoginPage/
-      RunsPage/
-      RunDetailPage/
+      ParsingPage/
+      ParsingRunPage/
       ItemsPage/
       SourcesPage/
       NotFoundPage/
@@ -411,11 +411,11 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 
 ### Основные потоки
 
-**Login:** форма → `POST /auth/login` → токен в Pinia + `sessionStorage` → `GET /auth/me` → `/runs`. ProtectedRoute проверяет наличие токена; при 401 от API — logout и `/login`.
+**Login:** форма → `POST /auth/login` → токен в Pinia + `sessionStorage` → `GET /auth/me` → `/parsing`. ProtectedRoute проверяет наличие токена; при 401 от API — logout и `/login`.
 
-**RunsPage:** `GET /runs` (limit 20) → таблица; `refetchInterval`, пока есть `queued`/`running`; модалка → `GET /sources` → `POST /runs` → переход на `/runs/{id}`.
+**ParsingPage:** `GET /runs` (limit 20) → таблица; `refetchInterval`, пока есть `queued`/`running`; модалка → `GET /sources` → `POST /runs` → переход на `/parsing/{id}`.
 
-**RunDetailPage:** `GET /runs/{id}` + `GET /runs/{id}/logs?limit=200` → рендер; WS-подключение → `snapshot` (заменяет run/логи) → live-события обновляют прогресс/логи/статус; отмена → `POST /runs/{id}/cancel`; экспорт → blob; товары — `GET /runs/{id}/items`.
+**ParsingRunPage:** `GET /runs/{id}` + `GET /runs/{id}/logs?limit=200` → рендер; WS-подключение → `snapshot` (заменяет run/логи) → live-события обновляют прогресс/логи/статус; отмена → `POST /runs/{id}/cancel`; экспорт → blob; товары — `GET /runs/{id}/items`.
 
 **ItemsPage:** фильтры + debounce поиска → `GET /items` → таблица; клик → Drawer.
 
@@ -548,8 +548,8 @@ VITE_WS_URL=ws://127.0.0.1:8000
 
 1. Каркас Vite + Vue 3 + TS strict, роутинг, Pinia, Ant Design Vue (`ru_RU`), тема светлая/тёмная, env, axios-клиент, ESLint/Prettier, настройка тестов.
 2. Auth: LoginPage, auth-store (`sessionStorage`), ProtectedRoute, 401-интерцептор, logout, `/auth/me`.
-3. RunsPage + модалка запуска источников.
-4. RunDetailPage: REST-загрузка, WS-хук, прогресс/логи/отмена, экспорт CSV/XLSX.
+3. ParsingPage + модалка запуска источников.
+4. ParsingRunPage: REST-загрузка, WS-хук, прогресс/логи/отмена, экспорт CSV/XLSX.
 5. ItemsPage: фильтры/поиск/пагинация, таблица, drawer товара.
 6. SourcesPage.
 7. Тесты (Vitest + `@vue/test-utils` + MSW), ErrorBoundary, UX-полировка.
