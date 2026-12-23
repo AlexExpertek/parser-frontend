@@ -23,22 +23,23 @@
 - сохранять всё в PostgreSQL, ставить задачи через Redis + ARQ worker;
 - отдавать REST API и WebSocket-события статуса/прогресса/логов;
 - авторизовать администратора по JWT (`admin / admin` по умолчанию);
-- экспортировать результаты в CSV/XLSX;
+- экспортировать результаты задачи в CSV/XLSX;
 - поддерживать сессии источников с форменным входом (Playwright).
-
-В перспективе (следующие этапы, backend ещё не реализовал): RAG-карточки
-товаров, интеграция с Битрикс24, рассылка, планировщик.
 
 Задача frontend — админ-панель/рабочее место:
 
 - вход администратора;
-- запуск парсера (кнопка «Запустить», опционально выбор источников);
-- наблюдение за запуском в реальном времени (статус, этапы, прогресс, логи);
-- отмена запуска;
-- просмотр запусков и товаров с фильтрами/поиском/пагинацией;
+- запуск парсера (кнопка «Запустить парсер» — запуск всех включённых источников);
+- наблюдение за задачей в реальном времени (статус, этапы, прогресс, логи);
+- отмена задачи;
+- просмотр задач и товаров с фильтрами/поиском/пагинацией;
 - просмотр источников;
-- экспорт CSV/XLSX;
+- экспорт CSV/XLSX (в карточке задачи и в «Товарах»);
 - переключение светлой/тёмной темы.
+
+**Текущий объём:** только разделы по парсингу — «Задачи», «Товары», «Источники».
+Будущие разделы (RAG-карточки, рассылка/Битрикс24, планировщик) и health-индикатор
+backend в текущий объём не входят и в меню не добавляются.
 
 ---
 
@@ -57,11 +58,16 @@
 | Хранение JWT | **`sessionStorage`** (бэкенд при необходимости поправим) |
 | Типы API | генерация из OpenAPI backend через `openapi-typescript` |
 | TypeScript | **strict** + дополнительные проверки (см. раздел 10) |
-| Тема | светлая/тёмная, переключатель в шапке, стандартный механизм Ant Design Vue |
+| Архитектура | FSD-слои: `app → pages → widgets → features → shared` |
+| Маршруты | `/tasks`, `/tasks/:id`, `/products`, `/sources`, `/login` |
+| Запуск парсера | **минимальный вариант:** кнопка «Запустить парсер» сразу вызывает `POST /runs` с `{}` (все включённые источники), без модалки выбора источников |
+| Отмена задачи | REST `POST /runs/{id}/cancel` |
+| Экспорт | CSV/XLSX в карточке задачи и **обязательно в «Товарах»** по текущим фильтрам (для «Товаров» нужен endpoint на backend — см. раздел 13) |
+| Тема | светлая/тёмная, переключатель в шапке и на логине, стандартный механизм Ant Design Vue; выбор в `localStorage`, при первом входе — системная тема |
 | CORS | прямые запросы к API по `VITE_API_URL` / `VITE_WS_URL`, без Vite-прокси; backend CORS настроен на `http://localhost:5173` |
 | CI / e2e | пока всё локально: `typecheck`, `lint`, `test` вручную; GitHub Actions и Playwright — позже |
 | Рабочая ветка | `feature/frontend-mvp` (ветки `dev` и `feature/frontend-mvp` созданы) |
-| Git | коммиты локально, push — только по явной команде пользователя; автор `kavrenuk` |
+| Git | коммиты локально, push — только по явной команде пользователя; автор `kavrenuk`; стандартный `.gitignore` добавлен |
 
 ---
 
@@ -89,11 +95,11 @@
 
 | Маршрут | Страница | Доступ | Назначение |
 |---|---|---|---|
-| `/login` | LoginPage | публичная | Вход по `username/password`, получение JWT, редирект на `/parsing` |
-| `/` | — | защищённый | Редирект на `/parsing` |
-| `/parsing` | ParsingPage | защищённая | История запусков парсера, статусы, запуск, пагинация |
-| `/parsing/:id` | ParsingRunPage | защищённая | Карточка запуска: статус/прогресс/этапы, live-логи по WS, отмена, товары запуска, экспорт CSV/XLSX |
-| `/items` | ItemsPage | защищённая | Все товары: фильтры `run_id`, `source_id`, поиск `q`, серверная пагинация, таблица, drawer с деталями |
+| `/login` | LoginPage | публичная | Вход по `username/password`, получение JWT, редирект на `/tasks` |
+| `/` | — | защищённый | Редирект на `/tasks` |
+| `/tasks` | TasksPage | защищённая | Список задач парсинга, статусы, запуск парсера, пагинация |
+| `/tasks/:id` | TaskDetailPage | защищённая | Карточка задачи: статус/прогресс/этапы, live-логи по WS, отмена, товары задачи, экспорт CSV/XLSX |
+| `/products` | ProductsPage | защищённая | Все товары (результаты парсинга): фильтры `run_id`, `source_id`, поиск `q`, серверная пагинация, таблица, drawer с деталями, экспорт CSV/XLSX по текущим фильтрам |
 | `/sources` | SourcesPage | защищённая | Список источников и их параметров (read-only) |
 | `*` | NotFoundPage | любая | 404 |
 
@@ -102,51 +108,46 @@
 
 ### 4.1. Общий layout (AppLayout)
 
-- Боковое меню (или верхняя навигация): **Парсинг** (`/parsing`), **Товары** (`/items`), **Источники** (`/sources`). Пункты будущих разделов (RAG-карточки, рассылка/Битрикс24, планировщик) пока не добавляем — решим позже.
+- Боковое меню (или верхняя навигация): **Задачи** (`/tasks`), **Товары** (`/products`), **Источники** (`/sources`). Никаких заглушек будущих разделов сейчас нет.
 - Шапка: название раздела/хлебные крошки (при необходимости), имя администратора (`GET /auth/me`), кнопка выхода (очистить токен → `/login`).
-- **Переключатель темы** (солнце/луна): светлая/тёмная, через `ConfigProvider` Ant Design Vue (`theme.defaultAlgorithm` / `theme.darkAlgorithm`). Выбор сохраняется в `localStorage`, при первом входе учитывается `prefers-color-scheme`. Тема не влияет на авторизацию.
+- **Переключатель темы** (солнце/луна): светлая/тёмная, через `ConfigProvider` Ant Design Vue (`theme.defaultAlgorithm` / `theme.darkAlgorithm`). Выбор сохраняется в `localStorage`; при первом входе учитывается `prefers-color-scheme`. Тема не влияет на авторизацию.
+- Health-индикатора backend в шапке нет.
 - Глобальные уведомления Ant Design Vue (`message`/`notification`), глобальная обработка ошибок Vue (`app.config.errorHandler` / `onErrorCaptured`).
 
 ### 4.2. LoginPage (`/login`)
 
 - Центрированная карточка: логотип/название «Parser Frontend», форма `username` + `password` (Ant Design Vue `Form`, `Input`, `Input.Password`, `Button`).
 - Валидация обязательных полей; состояние загрузки на кнопке; блокировка повторной отправки.
-- `POST /auth/login` → `{access_token}` сохраняется в `sessionStorage` (Pinia auth-store + синхронизация с `sessionStorage`), затем загружается `GET /auth/me` и выполняется переход на `/parsing` (или на маршрут, куда пользователь шёл до редиректа).
+- `POST /auth/login` → `{access_token}` сохраняется в `sessionStorage` (Pinia auth-store + синхронизация с `sessionStorage`), затем загружается `GET /auth/me` и выполняется переход на `/tasks` (или на маршрут, куда пользователь шёл до редиректа).
 - Ошибка 401/сети показывается понятным сообщением (например, «Неверный логин или пароль»).
-- Если токен уже есть — редирект на `/parsing` (с проверкой токена через `/auth/me`).
+- Если токен уже есть — редирект на `/tasks` (с проверкой токена через `/auth/me`).
 - Переключатель темы доступен и на странице входа (небольшая кнопка в углу).
 
-### 4.3. ParsingPage (`/parsing`)
+### 4.3. TasksPage (`/tasks`)
 
-- Заголовок «Парсинг» и кнопка **«Запустить парсер»**.
-- Таблица запусков (Ant Design Vue `Table`):
-  - `ID`;
+- Заголовок «Задачи» и кнопка **«Запустить парсер»**.
+- **Запуск парсера — минимальный вариант:** нажатие кнопки сразу вызывает `POST /runs` с `{}` (backend обходит все включённые источники). Модалки/выбора источников нет. На время запроса — загрузка и блокировка кнопки; при `503` — уведомление «Очередь недоступна»; при успехе — переход на `/tasks/{id}`.
+- Таблица задач (Ant Design Vue `Table`):
+  - `ID` задачи;
   - статус — цветной бейдж (`queued`, `running`, `completed`, `failed`, `cancelled`);
   - `trigger`;
-  - создан (`created_at`), время работы (разница `started_at`/`finished_at`, если есть);
+  - создана (`created_at`), время работы (разница `started_at`/`finished_at`, если есть);
   - страниц/товаров/ошибок (`pages_processed`, `items_found`, `errors_count`);
-  - действие «Открыть» → `/parsing/:id` (клик по строке — тоже переход).
+  - действие «Открыть» → `/tasks/:id` (клик по строке — тоже переход).
 - Серверная пагинация `GET /runs?limit=20&offset=0`; отображение общего количества.
-- Автообновление списка (`refetchInterval`), пока есть запуски в `queued`/`running`; ручная кнопка «Обновить».
-- Состояния: загрузка, пустой список, ошибка (с кнопкой «Повторить»).
-- **Модалка «Запустить парсер»**:
-  - загружает `GET /sources`, показывает включённые источники (`enabled === true`) с чекбоксами; выключенные не предлагаются;
-  - по умолчанию отмечены все включённые источники; пользователь может снять лишние;
-  - кнопка «Запустить»: `POST /runs` с `{"source_keys": [...]}`; если ничего не выбрано — по логике backend уйдут все включённые источники (можно отправлять `{}` или пустой список — уточнить при реализации);
-  - при `503` показать ошибку «Очередь недоступна»;
-  - при успехе — переход на `/parsing/{id}`;
-  - состояние загрузки и блокировка кнопки во время запроса.
+- Автообновление списка (`refetchInterval`), пока есть задачи в `queued`/`running`; ручная кнопка «Обновить».
+- Состояния: загрузка, пустой список («Задач пока нет»), ошибка (с кнопкой «Повторить»).
 
-### 4.4. ParsingRunPage (`/parsing/:id`)
+### 4.4. TaskDetailPage (`/tasks/:id`)
 
-- Шапка: кнопка «Назад к парсингу», `Запуск #ID`, статус-бейдж, кнопка **«Отменить»** (активна только для `queued`/`running`; вызов `POST /runs/{id}/cancel`, подтверждение; после отмены/запроса — обновить данные).
-- Карточка прогресса:
+- Шапка: кнопка «Назад к задачам», `Задача #ID`, статус-бейдж, кнопка **«Отменить»** (активна только для `queued`/`running`; вызов REST `POST /runs/{id}/cancel`, подтверждение; после отмены/запроса — обновить данные).
+- Карточка прогресса (`TaskProgress`):
   - статус, источник/этап (из WS-события `stage` — какой источник сейчас обрабатывается);
   - счётчики: страниц обработано, товаров найдено, ошибок;
   - время создания/старта/финиша; длительность;
   - `error_message` (если есть) — заметный алерт;
   - `cancel_requested` — пометка «Запрошена отмена».
-- **Live-логи**:
+- **Live-логи** (`LogConsole`):
   - начальная загрузка `GET /runs/{id}/logs?limit=200` + `snapshot` из WebSocket;
   - новые записи из WS-событий `log`;
   - консоль/список с цветами по уровню (`info`, `warning`, `error`), временем и сообщением;
@@ -155,19 +156,20 @@
   - индикатор состояния соединения (подключено/переподключение/ошибка).
 - Табы/секции:
   - **«Логи»** — live-консоль;
-  - **«Товары запуска»** — таблица с фильтром по источнику (`source_id`), поиском `q` (debounce), серверной пагинацией (`GET /runs/{id}/items`), клик по строке открывает тот же Drawer товара, что и на `/items`;
-  - **«Источники»** (при необходимости) — этапы/источники запуска.
-- **Экспорт**: кнопки «Экспорт CSV» и «Экспорт XLSX» → `GET /runs/{id}/export?format=csv|xlsx` через axios с `responseType: 'blob'`, затем скачивание файла (имя из `Content-Disposition` или `run_<id>.<ext>`).
-- WebSocket: `ws://127.0.0.1:8000/ws/runs/{id}?token=<JWT>`; reconnect с backoff; после `result`/финального `status` — инвалидация кэша запуска/списка/товаров и остановка reconnect (или переподключение только при необходимости).
-- Состояния: загрузка, 404 («Запуск не найден»), ошибка сети, пустые логи/товары.
+  - **«Товары задачи»** — таблица с фильтром по источнику (`source_id`), поиском `q` (debounce), серверной пагинацией (`GET /runs/{id}/items?limit=50`), клик по строке открывает тот же Drawer товара, что и на `/products`.
+- **Экспорт задачи**: кнопки «Экспорт CSV» и «Экспорт XLSX» → `GET /runs/{id}/export?format=csv|xlsx` через axios с `responseType: 'blob'`, затем скачивание файла (имя из `Content-Disposition` или `run_<id>.<ext>`).
+- WebSocket: `ws://127.0.0.1:8000/ws/runs/{id}?token=<JWT>`; reconnect с backoff; после `result`/финального `status` — инвалидация кэша задачи/списка/товаров и остановка reconnect (или переподключение только при необходимости).
+- Состояния: загрузка, 404 («Задача не найдена»), ошибка сети, пустые логи/товары.
 
-### 4.5. ItemsPage (`/items`)
+### 4.5. ProductsPage (`/products`)
 
+- Заголовок «Товары» (результаты парсинга).
 - Фильтры:
-  - запуск (`run_id`, select из `GET /runs`, опция «Все запуски»);
+  - задача (`run_id`, select из `GET /runs`, опция «Все задачи»);
   - источник (`source_id`, select из `GET /sources`, опция «Все источники»);
   - поиск `q` по наименованию/тексту (поле поиска с debounce ~300 мс, сброс при очистке);
   - кнопка «Сбросить фильтры».
+- **Экспорт (обязателен):** кнопки «Экспорт CSV» и «Экспорт XLSX» — выгружают товары по **текущим фильтрам** (`run_id`, `source_id`, `q`). В backend сейчас есть только экспорт по задаче (`/runs/{id}/export`), поэтому для этого нужен отдельный endpoint на backend (см. раздел 13); скачивание — через axios с `responseType: 'blob'` и Bearer.
 - Таблица товаров (серверная пагинация `GET /items?run_id=&source_id=&q=&limit=50&offset=`):
   - Наименование (сокращённо, полное — в drawer);
   - Артикул (`article`);
@@ -177,13 +179,13 @@
   - Скоринг (`score`);
   - Дата (`created_at`);
   - действие/клик по строке → Drawer.
-- **Drawer товара**:
+- **Drawer товара** (`ProductDrawer`):
   - полное наименование, артикул;
   - ссылка на страницу источника (`url`) в новой вкладке с `target="_blank" rel="noopener noreferrer"`;
   - описание (`description`) — только как текст (без `v-html`/рендера HTML);
   - характеристики (`characteristics`) — список key/value (пустые/вложенные значения аккуратно форматировать);
   - все e-mail (`emails`) и телефоны (`phones`), плюс основные `email`/`phone`;
-  - ключевые слова тегами, скоринг, источник, запуск, дата;
+  - ключевые слова тегами, скоринг, источник, задача, дата;
   - кнопка закрытия; переход по ссылке безопасный.
 - Состояния: загрузка, пусто («Ничего не найдено»), ошибка.
 - Возможность синхронизировать фильтры/страницу с URL query-параметрами — при реализации (удобно для ссылок).
@@ -203,11 +205,43 @@
 
 ### 4.7. NotFoundPage (`*`)
 
-- Сообщение «Страница не найдена» (Ant Design Vue `Result`), кнопка/ссылка «На главную» → `/parsing`.
+- Сообщение «Страница не найдена» (Ant Design Vue `Result`), кнопка/ссылка «На главную» → `/tasks`.
 
 ---
 
-## 5. Структура проекта (план)
+## 5. Архитектура и структура проекта (план)
+
+Слои FSD (сверху вниз):
+
+```
+app → pages → widgets → features → shared
+```
+
+Слой может импортировать только слои ниже. `pages` → `widgets`/`features`/`shared`;
+`widgets` → `features`/`shared`; `features` → `shared`; `widgets` и `features`
+не импортируют `pages`; `shared` не импортирует слои выше; циклические импорты запрещены.
+
+Отдельный слой `entities` в MVP не выделяем: типы домена (`Run`, `Item`, `Source`)
+живут в `shared/api` (генерация из OpenAPI); при необходимости можно выделить позже.
+
+### Назначение слоёв
+
+- `app/` — точка входа, роутер и guard'ы, `AppLayout` (меню, шапка, тема), `ConfigProvider`, стили, глобальная обработка ошибок.
+- `pages/` — композиция виджетов/фич под маршрут.
+- `widgets/` — самостоятельные крупные UI-блоки, собирающие features:
+  - `TasksTable` — таблица задач с пагинацией и действиями;
+  - `TaskProgress` — карточка прогресса задачи (статус, этап, счётчики, время, ошибка, отмена);
+  - `LogConsole` — live-логи (цвета уровней, автоскролл, пауза, буфер 1000 строк);
+  - `ProductsExplorer` — фильтры + таблица товаров + пагинация + экспорт + drawer, используется на `/products` и во вкладке «Товары задачи»;
+  - `ProductDrawer` — drawer товара (переиспользуется на `/products` и в карточке задачи).
+- `features/` — действия и бизнес-логика:
+  - `auth` — login/logout, auth-store (`sessionStorage`), guard;
+  - `theme` — переключение светлой/тёмной темы, `ThemeToggle`;
+  - `tasks` — запросы списка задач, запуск (`POST /runs` с `{}`);
+  - `task-monitor` — WebSocket-хук, прогресс, логи, отмена (REST), экспорт задачи;
+  - `products` — запросы/фильтры товаров, экспорт по фильтрам;
+  - `sources` — получение источников.
+- `shared/` — API-клиент, WebSocket-клиент, UI-примитивы, хуки, утилиты, конфиг.
 
 ```
 parser-frontend/
@@ -219,18 +253,24 @@ parser-frontend/
       styles/
     pages/
       LoginPage/
-      ParsingPage/
-      ParsingRunPage/
-      ItemsPage/
+      TasksPage/
+      TaskDetailPage/
+      ProductsPage/
       SourcesPage/
       NotFoundPage/
+    widgets/
+      TasksTable/
+      TaskProgress/
+      LogConsole/
+      ProductsExplorer/
+      ProductDrawer/
     features/
       auth/                  # login/logout, auth store, guard
       theme/                 # переключение темы, ThemeToggle
-      runs/                  # список запусков, модалка запуска
-      run-monitor/           # WebSocket-хук, прогресс, логи, отмена, экспорт
-      items/                 # таблица, фильтры, drawer товара
-      sources/               # таблица источников
+      tasks/                 # список задач, запуск
+      task-monitor/          # WebSocket-хук, прогресс, логи, отмена, экспорт
+      products/              # запросы/фильтры товаров, экспорт по фильтрам
+      sources/               # запросы источников
     shared/
       api/
         client.ts            # axios instance, baseURL, Bearer, 401, ошибки
@@ -239,7 +279,6 @@ parser-frontend/
         items.ts
         sources.ts
         exports.ts
-        health.ts
         schema.d.ts          # сгенерированные типы OpenAPI (openapi-typescript)
         types.ts             # алиасы/хелперы типов
       ws/
@@ -254,6 +293,7 @@ parser-frontend/
     env.d.ts
   public/
   .env.example
+  .gitignore
   index.html
   package.json
   vite.config.ts
@@ -265,9 +305,6 @@ parser-frontend/
   README.md
   SPEC.md
 ```
-
-Правило зависимостей: `pages → features → shared`; `shared` не импортирует
-`pages`/`features`; циклические импорты запрещены.
 
 ---
 
@@ -285,17 +322,18 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 - JWT HS256, срок по умолчанию 1440 минут (24 ч), refresh-токена нет.
 - При 401 — очистить токен (`sessionStorage` + Pinia) и отправить на `/login`.
 
-### Запуски
+### Запуски (в UI — «Задачи»)
 
 - `POST /runs` — опциональное body `{"source_keys":["chemport"]}`:
   - тело отсутствует / пустое / `source_keys: []` → backend обходит **все включённые** источники;
   - передан непустой `source_keys` → берутся только включённые источники с указанными ключами; неизвестные/выключенные ключи игнорируются; если не осталось ни одного — запуск завершается `completed` с предупреждением в логе.
   - ответ `201 RunResponse`; `503`, если очередь Redis недоступна.
+  - frontend сейчас использует минимальный вариант: `POST /runs` с `{}`.
 - `GET /runs?limit=20&offset=0` → `{items: RunResponse[], total, limit, offset}` (limit 1–100).
 - `GET /runs/{id}` → `RunResponse` | 404.
-- `POST /runs/{id}/cancel` → `RunResponse` (выставляет `cancel_requested`).
+- `POST /runs/{id}/cancel` → `RunResponse` (выставляет `cancel_requested`); используется frontend для отмены.
 - `GET /runs/{id}/logs?limit=200` → `{items: RunLogResponse[], total}` (limit 1–1000; хронологический порядок).
-- `GET /runs/{id}/items?source_id=&q=&limit=50&offset=0` → список товаров запуска; 404 если запуска нет (limit 1–500).
+- `GET /runs/{id}/items?source_id=&q=&limit=50&offset=0` → список товаров задачи; 404 если задачи нет (limit 1–500).
 
 `RunResponse`:
 `id, status, trigger, cancel_requested, pages_processed, items_found, errors_count, error_message, params, created_at, started_at, finished_at`.
@@ -304,7 +342,7 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 
 `RunLogResponse`: `id, run_id, level, message, created_at`.
 
-### Товары
+### Товары (в UI — «Товары» / `/products`)
 
 - `GET /items?run_id=&source_id=&q=&limit=50&offset=0` → `{items: ItemResponse[], total, limit, offset}` (limit 1–500).
 
@@ -319,13 +357,15 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 
 ### Экспорт
 
-- `GET /runs/{id}/export?format=csv|xlsx` — требует Bearer; возвращает файл (`Content-Disposition: attachment; filename="run_<id>.csv|xlsx"`).
-- Скачивание через axios: `responseType: 'blob'`, затем object URL и клик по ссылке; имя файла брать из `Content-Disposition` с fallback `run_<id>.<ext>`.
+- `GET /runs/{id}/export?format=csv|xlsx` — требует Bearer; возвращает файл (`Content-Disposition: attachment; filename="run_<id>.csv|xlsx"`). Используется в карточке задачи.
+- Скачивание через axios: `responseType: 'blob'`, затем object URL и клик по ссылке; имя файла брать из `Content-Disposition` с fallback.
+- **Требуется для `/products`:** отдельный endpoint экспорта товаров по фильтрам `run_id`, `source_id`, `q` в CSV/XLSX (в backend пока отсутствует; добавить позже с согласия пользователя).
 
-### Health
+### Health (backend; в UI не используется)
 
 - `GET /health` → `{status, app, version}` — публичный.
 - `GET /health/ready` → `{status, checks:{database, redis}}` — 200 или 503; публичный.
+- Health-индикатор в интерфейсе не делаем.
 
 ### Ошибки API
 
@@ -369,7 +409,7 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 - `result`/`status`: `{"status":"completed|failed|cancelled","pages_processed":...,"items_found":...,"errors_count":...}`.
 - `error` отправляется при ошибке WebSocket (например, неавторизован/нет запуска) и при закрытии кодом 4401/4404.
 
-Команда от клиента:
+Команда от клиента (в backend есть; frontend для отмены использует REST `POST /runs/{id}/cancel`):
 ```json
 {"action": "cancel"}
 ```
@@ -380,8 +420,8 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 - при подключении снова приходит `snapshot`;
 - live-события, пропущенные до подключения, не воспроизводятся; snapshot + REST покрывают состояние;
 - буфер логов ограничивать 1000 строками, новые дописывать в конец;
-- после `result`/финального `status` инвалидировать кэш запусков/товаров;
-- коды закрытия `4401`/`4404` — не переподключаться бесконечно: показать ошибку авторизации/«запуск не найден» (при 4401 — выход на `/login`);
+- после `result`/финального `status` инвалидировать кэш задач/товаров;
+- коды закрытия `4401`/`4404` — не переподключаться бесконечно: показать ошибку авторизации/«задача не найдена» (при 4401 — выход на `/login`);
 - токен в URL WebSocket не логировать.
 
 ---
@@ -396,28 +436,27 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
   - ошибки → `ApiError` с `status`, `detail`, исходными данными;
   - при 401 (кроме запроса логина) — очистить токен и сделать редирект на `/login` без зацикливания и без дублирующих уведомлений.
 - Поддержка `AbortSignal` из TanStack Query (`signal`).
-- Blob-экспорт — отдельный хелпер `downloadRunExport(runId, format)`.
+- Blob-экспорт — хелперы `downloadRunExport(runId, format)` и `downloadProductsExport(filters, format)` (последний — после появления backend-endpoint).
 
 ### Ключи TanStack Query (пример)
 
 - `['auth', 'me']`
-- `['runs', { limit, offset }]`
-- `['run', id]`
-- `['run', id, 'logs']`
-- `['run', id, 'items', filters]`
-- `['items', filters]`
+- `['tasks', { limit, offset }]`
+- `['task', id]`
+- `['task', id, 'logs']`
+- `['task', id, 'items', filters]`
+- `['products', filters]`
 - `['sources']`
-- `['health']` (если понадобится)
 
 ### Основные потоки
 
-**Login:** форма → `POST /auth/login` → токен в Pinia + `sessionStorage` → `GET /auth/me` → `/parsing`. ProtectedRoute проверяет наличие токена; при 401 от API — logout и `/login`.
+**Login:** форма → `POST /auth/login` → токен в Pinia + `sessionStorage` → `GET /auth/me` → `/tasks`. ProtectedRoute проверяет наличие токена; при 401 от API — logout и `/login`.
 
-**ParsingPage:** `GET /runs` (limit 20) → таблица; `refetchInterval`, пока есть `queued`/`running`; модалка → `GET /sources` → `POST /runs` → переход на `/parsing/{id}`.
+**TasksPage:** `GET /runs` (limit 20) → таблица; `refetchInterval`, пока есть `queued`/`running`; кнопка «Запустить парсер» → `POST /runs` с `{}` → переход на `/tasks/{id}`.
 
-**ParsingRunPage:** `GET /runs/{id}` + `GET /runs/{id}/logs?limit=200` → рендер; WS-подключение → `snapshot` (заменяет run/логи) → live-события обновляют прогресс/логи/статус; отмена → `POST /runs/{id}/cancel`; экспорт → blob; товары — `GET /runs/{id}/items`.
+**TaskDetailPage:** `GET /runs/{id}` + `GET /runs/{id}/logs?limit=200` → рендер; WS-подключение → `snapshot` (заменяет run/логи) → live-события обновляют прогресс/логи/статус; отмена → `POST /runs/{id}/cancel`; экспорт → blob; товары задачи — `GET /runs/{id}/items`.
 
-**ItemsPage:** фильтры + debounce поиска → `GET /items` → таблица; клик → Drawer.
+**ProductsPage:** фильтры + debounce поиска → `GET /items` → таблица; клик → Drawer; экспорт по текущим фильтрам → `downloadProductsExport` (после backend-endpoint).
 
 **SourcesPage:** `GET /sources` → таблица.
 
@@ -491,7 +530,7 @@ VITE_WS_URL=ws://127.0.0.1:8000
 ### Архитектура и асинхронность
 
 - Алиас `@/` для импортов между модулями; относительные пути — внутри одной папки.
-- Направление зависимостей: `pages → features → shared`; циклические импорты запрещены.
+- Направление зависимостей: `pages → widgets → features → shared` (слой импортирует только слои ниже); циклические импорты запрещены.
 - Переменные окружения типизированы через `ImportMetaEnv` в `src/env.d.ts`; секретов в `VITE_*` нет.
 - Только `async/await`; `no-floating-promises` и `no-misused-promises` — error.
 - `catch (e: unknown)` + сужение (`e instanceof ApiError`).
@@ -527,20 +566,27 @@ VITE_WS_URL=ws://127.0.0.1:8000
 - Разработка ведётся в **`feature/frontend-mvp`**; `dev` — запасная/интеграционная ветка.
 - Автор коммитов — `kavrenuk` (`user.name = kavrenuk`, `user.email = kavrenuk@users.noreply.github.com`, локально в репозитории).
 - Коммиты — локально; **push — только по явной команде пользователя**.
+- Стандартный `.gitignore` добавлен (`node_modules`, `dist`, `.env*` кроме `.env.example`, кэши, покрытие, IDE/OS-файлы).
 - Работать только в `parser-frontend`; backend не менять без отдельной просьбы.
-- При необходимости изменений backend (например, CORS или поведение API) — сначала согласовать с пользователем.
+- При необходимости изменений backend (например, CORS, endpoint экспорта товаров) — сначала согласовать с пользователем.
+- `SPEC.md` обновлять только по явной команде пользователя.
 
 ---
 
-## 13. Открытые вопросы (не реализовывать до решения)
+## 13. Открытые вопросы / внешние зависимости
 
-1. **Модалка запуска:** подтвердить вариант «показывать включённые источники, по умолчанию отмечены все, можно снять лишние; пустой выбор = все включённые».
-2. **Отмена запуска:** REST `POST /runs/{id}/cancel` (рекомендуется) или WS-команда `{"action":"cancel"}`, или оба варианта.
-3. **Экспорт:** только из карточки запуска (в API только `/runs/{id}/export`) — нужен ли экспорт из `/items` в будущем?
-4. **Размеры страниц:** предварительно `runs` — 20, `items` — 50, `logs` — 200.
-5. **Заглушки будущих разделов** (RAG-карточки, рассылка/Битрикс24, планировщик) в меню — сейчас или позже.
-6. **Health-индикатор backend** в шапке (по `/health/ready`) — нужен или нет.
-7. **Продовый origin/CORS:** какой адрес будет у задеплоенного frontend — добавить в `CORS_ORIGINS` backend.
+1. **Экспорт товаров на backend:** для обязательного экспорта в `/products` нужен endpoint вида `GET /items/export?run_id=&source_id=&q=&format=csv|xlsx` (точный путь согласовать с backend). В backend сейчас есть только `/runs/{id}/export`. Добавить позже с согласия пользователя.
+2. **Продовый origin/CORS:** какой адрес будет у задеплоенного frontend — добавить в `CORS_ORIGINS` backend.
+3. **Backend локально не запущен:** для интеграции и ручных проверок поднять uvicorn + PostgreSQL/Redis + ARQ worker позже.
+
+Остальные ранее открытые вопросы решены:
+- запуск парсера — минимальный вариант (кнопка → `POST /runs` с `{}`);
+- отмена — REST `POST /runs/{id}/cancel`;
+- размеры страниц — `tasks` 20, `products` 50, `logs` 200;
+- будущие разделы и заглушки в меню — не добавляем;
+- health-индикатор — не делаем;
+- тема — светлая/тёмная, стандартный механизм Ant Design Vue;
+- CI/e2e — локально, позже.
 
 ---
 
@@ -548,20 +594,20 @@ VITE_WS_URL=ws://127.0.0.1:8000
 
 1. Каркас Vite + Vue 3 + TS strict, роутинг, Pinia, Ant Design Vue (`ru_RU`), тема светлая/тёмная, env, axios-клиент, ESLint/Prettier, настройка тестов.
 2. Auth: LoginPage, auth-store (`sessionStorage`), ProtectedRoute, 401-интерцептор, logout, `/auth/me`.
-3. ParsingPage + модалка запуска источников.
-4. ParsingRunPage: REST-загрузка, WS-хук, прогресс/логи/отмена, экспорт CSV/XLSX.
-5. ItemsPage: фильтры/поиск/пагинация, таблица, drawer товара.
+3. TasksPage + кнопка «Запустить парсер» (`POST /runs` с `{}`).
+4. TaskDetailPage: REST-загрузка, WS-хук, прогресс/логи/отмена (REST), экспорт CSV/XLSX.
+5. ProductsPage: фильтры/поиск/пагинация, таблица, drawer товара, экспорт CSV/XLSX по фильтрам (после появления endpoint на backend).
 6. SourcesPage.
 7. Тесты (Vitest + `@vue/test-utils` + MSW), ErrorBoundary, UX-полировка.
-8. Позже: RAG-карточки, Битрикс24/рассылка, планировщик — по мере появления backend API.
 
 ---
 
 ## 15. Роль текущей сессии
 
 1. Прочитать этот `SPEC.md` и при необходимости `../parser-backend/SPEC.md`.
-2. Backend реализован (ветка `feature/parser-mvp`) и является источником истины; frontend ещё не начат — репозиторий содержит только спецификацию и пустой корневой коммит.
+2. Backend реализован (ветка `feature/parser-mvp`) и является источником истины; frontend ещё не начат — репозиторий содержит только спецификацию, `.gitignore` и пустой корневой коммит.
 3. Не начинать писать код и не создавать каркас, пока пользователь явно не скажет «начинай».
 4. Работать в `feature/frontend-mvp`; коммиты локально; push — только по явной команде.
 5. Не менять backend без отдельной просьбы.
-6. Открытые вопросы из раздела 13 уточнять у пользователя перед соответствующей реализацией.
+6. Обновлять `SPEC.md` только по явной команде пользователя.
+7. Текущий объём — только разделы парсинга: «Задачи», «Товары», «Источники». Будущие разделы и health-индикатор не добавлять.
