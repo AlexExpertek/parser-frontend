@@ -1,0 +1,44 @@
+import { api } from './client';
+import type { ExportFormat } from './types';
+import { downloadBlob, filenameFromDisposition } from '@/shared/lib/download';
+
+export interface ProductsExportFilters {
+  run_id?: number;
+  source_id?: number;
+  q?: string;
+}
+
+function cleanParams(params: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''),
+  );
+}
+
+export async function downloadRunExport(runId: number, format: ExportFormat): Promise<void> {
+  const response = await api.get<Blob>(`/runs/${runId}/export`, {
+    params: { format },
+    responseType: 'blob',
+  });
+  const header = response.headers['content-disposition'];
+  const filename = filenameFromDisposition(
+    typeof header === 'string' ? header : undefined,
+    `run_${runId}.${format}`,
+  );
+  downloadBlob(response.data, filename);
+}
+
+export async function downloadProductsExport(
+  filters: ProductsExportFilters,
+  format: ExportFormat,
+): Promise<void> {
+  const response = await api.get<Blob>('/items/export', {
+    params: cleanParams({ ...filters, format }),
+    responseType: 'blob',
+  });
+  const header = response.headers['content-disposition'];
+  const filename = filenameFromDisposition(
+    typeof header === 'string' ? header : undefined,
+    `products.${format}`,
+  );
+  downloadBlob(response.data, filename);
+}

@@ -1,0 +1,108 @@
+export const RUN_STATUSES = ['queued', 'running', 'completed', 'failed', 'cancelled'] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+
+export const LOG_LEVELS = ['info', 'warning', 'error'] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+export type ExportFormat = 'csv' | 'xlsx';
+
+export interface User {
+  id: number;
+  username: string;
+}
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+}
+
+export interface RunResponse {
+  id: number;
+  status: RunStatus;
+  trigger: string;
+  cancel_requested: boolean;
+  pages_processed: number;
+  items_found: number;
+  errors_count: number;
+  error_message: string | null;
+  params: Record<string, unknown>;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface RunCreateRequest {
+  source_keys?: string[];
+}
+
+export interface RunLogResponse {
+  id: number;
+  run_id: number;
+  level: LogLevel;
+  message: string;
+  created_at: string;
+}
+
+export interface ItemResponse {
+  id: number;
+  run_id: number;
+  source_id: number;
+  page_id: number | null;
+  url: string;
+  name: string;
+  article: string | null;
+  email: string | null;
+  phone: string | null;
+  emails: string[];
+  phones: string[];
+  description: string | null;
+  characteristics: Record<string, unknown>;
+  keywords: string[];
+  score: number;
+  created_at: string;
+}
+
+export interface SourceResponse {
+  id: number;
+  key: string;
+  name: string;
+  base_url: string;
+  start_urls: string[];
+  mode: string;
+  max_pages: number;
+  max_depth: number;
+  delay_seconds: number;
+  obey_robots: boolean;
+  include_patterns: string[];
+  exclude_patterns: string[];
+  product_link_patterns: string[];
+  selectors: Record<string, unknown>;
+  auth: Record<string, unknown>;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type RunListResponse = PaginatedResponse<RunResponse>;
+export type RunLogListResponse = { items: RunLogResponse[]; total: number };
+export type ItemListResponse = PaginatedResponse<ItemResponse>;
+
+export interface ItemsQuery {
+  run_id?: number;
+  source_id?: number;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}

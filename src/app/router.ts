@@ -1,0 +1,86 @@
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+
+import AppLayout from '@/app/layouts/AppLayout.vue';
+import { useAuthStore } from '@/features/auth/authStore';
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/pages/LoginPage/LoginPage.vue'),
+    meta: { public: true, title: 'Вход' },
+  },
+  {
+    path: '/',
+    component: AppLayout,
+    redirect: '/tasks',
+    children: [
+      {
+        path: 'tasks',
+        name: 'tasks',
+        component: () => import('@/pages/TasksPage/TasksPage.vue'),
+        meta: { title: 'Задачи' },
+      },
+      {
+        path: 'tasks/:id',
+        name: 'task-detail',
+        component: () => import('@/pages/TaskDetailPage/TaskDetailPage.vue'),
+        meta: { title: 'Задача парсинга' },
+      },
+      {
+        path: 'products',
+        name: 'products',
+        component: () => import('@/pages/ProductsPage/ProductsPage.vue'),
+        meta: { title: 'Товары' },
+      },
+      {
+        path: 'sources',
+        name: 'sources',
+        component: () => import('@/pages/SourcesPage/SourcesPage.vue'),
+        meta: { title: 'Источники' },
+      },
+    ],
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/pages/NotFoundPage/NotFoundPage.vue'),
+    meta: { public: true, title: 'Страница не найдена' },
+  },
+];
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior() {
+    return { top: 0 };
+  },
+});
+
+router.beforeEach(async (to) => {
+  const title = typeof to.meta.title === 'string' ? to.meta.title : 'Parser Frontend';
+  document.title = `${title} · Parser Frontend`;
+
+  const auth = useAuthStore();
+
+  if (to.meta.public) {
+    if (to.name === 'login' && auth.isAuthenticated) {
+      return { name: 'tasks' };
+    }
+    return true;
+  }
+
+  if (!auth.isAuthenticated) {
+    return { name: 'login', query: { redirect: to.fullPath } };
+  }
+
+  try {
+    await auth.ensureUser();
+  } catch {
+    return { name: 'login' };
+  }
+
+  return true;
+});
+
+export default router;
