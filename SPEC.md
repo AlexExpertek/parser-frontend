@@ -41,6 +41,10 @@
 Будущие разделы (RAG-карточки, рассылка/Битрикс24, планировщик) и health-индикатор
 backend в текущий объём не входят и в меню не добавляются.
 
+**Этап работы:** сначала делаем дизайн/интерфейс на **моковых данных**, без реального
+backend. Все страницы и виджеты используют моковые данные через MSW (REST) и
+mock-адаптер WebSocket; переключение на реальный backend — отдельным этапом позже.
+
 ---
 
 ## 2. Принятые решения
@@ -58,8 +62,13 @@ backend в текущий объём не входят и в меню не до�
 | Хранение JWT | **`sessionStorage`** (бэкенд при необходимости поправим) |
 | Типы API | генерация из OpenAPI backend через `openapi-typescript` |
 | TypeScript | **strict** + дополнительные проверки (см. раздел 10) |
+| Стили | **SCSS (Dart Sass)**: `scoped lang="scss"` в SFC, `@use`/`@forward` без `@import`; дизайн-токены Ant Design Vue для компонентов + CSS-переменные для своей вёрстки и темы |
+| Шрифт | **Inter** (Google Fonts, вариативный, кириллица + латиница), self-host через `@fontsource-variable/inter`; задаётся в `theme.token.fontFamily` и базовом `font-family` |
+| Лоадеры | красивые единообразные: Ant Design Vue `Skeleton` / `Spin` / `Progress` + общие `PageLoader`, `TableSkeleton`, `ContentSkeleton` в `shared/ui` |
 | Архитектура | FSD-слои: `app → pages → widgets → features → shared` |
 | Маршруты | `/tasks`, `/tasks/:id`, `/products`, `/sources`, `/login` |
+| Фильтры `/products` | синхронизируются с URL query-параметрами: `run_id`, `source_id`, `q`, `page` |
+| Данные на этапе дизайна | **моковые данные везде**: MSW для REST + mock-адаптер WebSocket; переключение на реальный backend через env `VITE_USE_MOCKS` (в dev по умолчанию `true`, позже `false`) |
 | Запуск парсера | **минимальный вариант:** кнопка «Запустить парсер» сразу вызывает `POST /runs` с `{}` (все включённые источники), без модалки выбора источников |
 | Отмена задачи | REST `POST /runs/{id}/cancel` |
 | Экспорт | CSV/XLSX в карточке задачи и **обязательно в «Товарах»** по текущим фильтрам (для «Товаров» нужен endpoint на backend — см. раздел 13) |
@@ -76,6 +85,7 @@ backend в текущий объём не входят и в меню не до�
 - Node.js **26 LTS** (установлен `26.12.1`, линия «Lithium»), npm 11.x
 - Vue `3.5.48` (стабильная; `3.6` пока в RC — не используем)
 - Vite `8.x`, `@vitejs/plugin-vue`
+- `sass` (Dart Sass), `@fontsource-variable/inter`
 - TypeScript `7.1.x`, `vue-tsc` `3.4.x`, `@vue/tsconfig` `0.9.x`
 - Vue Router `5.x` (проверить совместимость при установке; альтернатива — `4.6.x`)
 - Pinia `4.x`
@@ -169,7 +179,7 @@ backend в текущий объём не входят и в меню не до�
   - источник (`source_id`, select из `GET /sources`, опция «Все источники»);
   - поиск `q` по наименованию/тексту (поле поиска с debounce ~300 мс, сброс при очистке);
   - кнопка «Сбросить фильтры».
-- **Экспорт (обязателен):** кнопки «Экспорт CSV» и «Экспорт XLSX» — выгружают товары по **текущим фильтрам** (`run_id`, `source_id`, `q`). В backend сейчас есть только экспорт по задаче (`/runs/{id}/export`), поэтому для этого нужен отдельный endpoint на backend (см. раздел 13); скачивание — через axios с `responseType: 'blob'` и Bearer.
+- **Экспорт (обязателен):** кнопки «Экспорт CSV» и «Экспорт XLSX» — выгружают товары по **текущим фильтрам** (`run_id`, `source_id`, `q`). В backend сейчас есть только экспорт по задаче (`/runs/{id}/export`), поэтому для этого нужен отдельный endpoint на backend (см. раздел 13); на этапе дизайна работает мок-экспорт. Скачивание — через axios с `responseType: 'blob'` и Bearer. Кнопки показывают `loading` во время скачивания и неактивны, пока нет данных.
 - Таблица товаров (серверная пагинация `GET /items?run_id=&source_id=&q=&limit=50&offset=`):
   - Наименование (сокращённо, полное — в drawer);
   - Артикул (`article`);
@@ -187,8 +197,8 @@ backend в текущий объём не входят и в меню не до�
   - все e-mail (`emails`) и телефоны (`phones`), плюс основные `email`/`phone`;
   - ключевые слова тегами, скоринг, источник, задача, дата;
   - кнопка закрытия; переход по ссылке безопасный.
-- Состояния: загрузка, пусто («Ничего не найдено»), ошибка.
-- Возможность синхронизировать фильтры/страницу с URL query-параметрами — при реализации (удобно для ссылок).
+- Состояния: загрузка (скелетоны/лоадеры — см. 4.8), пусто («Ничего не найдено»), ошибка.
+- Фильтры и страница синхронизируются с URL query-параметрами: `run_id`, `source_id`, `q`, `page`. При открытии/обновлении страницы состояние восстанавливается из URL; при изменении фильтров URL обновляется (ссылка воспроизводит выборку).
 
 ### 4.6. SourcesPage (`/sources`)
 
@@ -207,6 +217,17 @@ backend в текущий объём не входят и в меню не до�
 
 - Сообщение «Страница не найдена» (Ant Design Vue `Result`), кнопка/ссылка «На главную» → `/tasks`.
 
+### 4.8. Лоадеры и состояния загрузки
+
+- Единый визуальный стиль во всех разделах; без тяжёлых сторонних библиотек — Ant Design Vue (`Skeleton`, `Spin`, `Progress`) + аккуратные CSS-анимации в цветах темы.
+- `PageLoader` (`shared/ui`) — полноэкранная проверка авторизации/загрузка приложения: логотип + пульсирующий спиннер.
+- `TableSkeleton` / `ContentSkeleton` (`shared/ui`) — shimmer-скелетоны, повторяющие структуру контента: шапка, фильтры, строки таблицы, карточка прогресса, строки логов. Без layout shift.
+- Первичная загрузка страниц (`/tasks`, `/tasks/:id`, `/products`, `/sources`) — скелетоны; пагинация, смена фильтров, фоновое обновление — деликатный `Spin`-оверлей или небольшой индикатор обновления, без «прыжков» контента.
+- Кнопки действий (логин, «Запустить парсер», «Отменить», «Экспорт CSV/XLSX») — встроенный `loading` AntD `Button` + блокировка повторного клика.
+- WebSocket-индикатор — пульсирующая точка/бейдж: «Подключено» / «Переподключение…» / «Ошибка».
+- Drawer товара — `Skeleton` внутри при догрузке данных.
+- Цвета лоадеров — из токенов Ant Design Vue (корректны в светлой и тёмной теме); при `prefers-reduced-motion` shimmer/пульсация отключаются или упрощаются.
+
 ---
 
 ## 5. Архитектура и структура проекта (план)
@@ -220,6 +241,30 @@ app → pages → widgets → features → shared
 Слой может импортировать только слои ниже. `pages` → `widgets`/`features`/`shared`;
 `widgets` → `features`/`shared`; `features` → `shared`; `widgets` и `features`
 не импортируют `pages`; `shared` не импортирует слои выше; циклические импорты запрещены.
+
+### Стили (SCSS)
+
+- Dart Sass (`sass`), в SFC — `<style scoped lang="scss">`.
+- Только `@use` / `@forward`, без устаревшего `@import`.
+- Статика (брейкпоинты, отступы, z-index) — SCSS-переменные и миксины из `app/styles`.
+- Динамическая тема своей вёрстки — CSS-переменные (`:root` и `html[data-theme='dark']`); при переключении темы меняются и алгоритм Ant Design Vue, и `data-theme` на `<html>`.
+- Компоненты Ant Design Vue темизируем через `ConfigProvider` (`theme.defaultAlgorithm` / `theme.darkAlgorithm`, `theme.token`, `theme.components`); `:deep(.ant-...)` — только точечно и с комментарием.
+- Инлайн-стили — только для динамических значений (например, ширина прогресс-бара).
+- Классы — семантические, с префиксом `pf-` (BEM-подобно: `.pf-products__filters`).
+- Глобальный сброс/база — `global.scss` + `ant-design-vue/dist/reset.css` в `main.ts`.
+- Tailwind CSS и CSS-модули не используем.
+
+### Шрифт
+
+- **Inter** (Google Fonts): вариативный, subsets `cyrillic` + `latin`, начертания 400–700.
+- Self-host через `@fontsource-variable/inter` (без внешних запросов к Google CDN, работает офлайн).
+- Подключение в `main.ts` / `global.scss`; `font-family: 'Inter Variable', 'Inter', system-ui, sans-serif`; в Ant Design Vue — `theme.token.fontFamily`.
+
+### Тема
+
+- Светлая/тёмная, переключатель в шапке `AppLayout` и на `/login`.
+- Выбор сохраняется в `localStorage` (`pf-theme`); при первом входе учитывается `prefers-color-scheme`.
+- `ConfigProvider`: `theme.defaultAlgorithm` / `theme.darkAlgorithm`; для своих элементов — CSS-переменные и `data-theme="light|dark"` на `<html>`.
 
 Отдельный слой `entities` в MVP не выделяем: типы домена (`Run`, `Item`, `Source`)
 живут в `shared/api` (генерация из OpenAPI); при необходимости можно выделить позже.
@@ -241,7 +286,7 @@ app → pages → widgets → features → shared
   - `task-monitor` — WebSocket-хук, прогресс, логи, отмена (REST), экспорт задачи;
   - `products` — запросы/фильтры товаров, экспорт по фильтрам;
   - `sources` — получение источников.
-- `shared/` — API-клиент, WebSocket-клиент, UI-примитивы, хуки, утилиты, конфиг.
+- `shared/` — API-клиент, WebSocket-клиент, моковые данные (MSW + mock WS), UI-примитивы, хуки, утилиты, конфиг.
 
 ```
 parser-frontend/
@@ -251,6 +296,10 @@ parser-frontend/
       layouts/
         AppLayout.vue        # меню, шапка, пользователь, переключатель темы
       styles/
+        _variables.scss     # брейкпоинты, отступы, z-index
+        _mixins.scss        # медиа-миксины и утилиты
+        _themes.scss        # CSS-переменные светлой/тёмной темы
+        global.scss         # reset, база, body, скроллбары, подключение Inter
     pages/
       LoginPage/
       TasksPage/
@@ -283,8 +332,15 @@ parser-frontend/
         types.ts             # алиасы/хелперы типов
       ws/
         protocol.ts          # типы событий backend
-        runSocket.ts         # подключение/reconnect/backoff
-      ui/                    # StatusBadge, PageHeader, Loader, ErrorState
+        runSocket.ts         # подключение/reconnect/backoff (интерфейс RunSocket)
+        index.ts             # выбор real/mock по VITE_USE_MOCKS
+      mocks/
+        browser.ts           # запуск MSW worker
+        handlers.ts          # REST-хендлеры (auth, runs, items, sources, export)
+        fixtures/            # реалистичные моковые задачи, товары, источники, логи
+        mockRunSocket.ts     # mock-адаптер WebSocket (snapshot + live-события)
+      ui/                    # StatusBadge, PageHeader, ErrorState,
+                             # PageLoader, TableSkeleton, ContentSkeleton
       hooks/
       lib/                   # форматирование дат, downloadBlob, debounce
       config/                # env
@@ -292,6 +348,7 @@ parser-frontend/
     main.ts
     env.d.ts
   public/
+    mockServiceWorker.js     # генерируется msw init
   .env.example
   .gitignore
   index.html
@@ -428,6 +485,20 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 
 ## 8. Потоки данных и API-клиент
 
+### Режим моковых данных (этап дизайна)
+
+- На этапе дизайна все страницы работают на моковых данных: `VITE_USE_MOCKS=true` (значение dev-режима по умолчанию). Компоненты, страницы и виджеты не знают о моках — они вызывают те же API-модули и TanStack Query, что и с реальным backend.
+- **REST:** MSW (`shared/mocks/browser.ts`, `handlers.ts`, `fixtures/`) перехватывает запросы axios на `VITE_API_URL` и эмулирует:
+  - `POST /auth/login` (`admin/admin`, иначе 401), `GET /auth/me`;
+  - `GET /runs` (пагинация, фильтры, все статусы), `GET /runs/{id}`, `POST /runs` (`201`, при необходимости `503`), `POST /runs/{id}/cancel`, `GET /runs/{id}/logs`, `GET /runs/{id}/items`;
+  - `GET /items` (фильтры `run_id`, `source_id`, `q`, пагинация);
+  - `GET /sources` (4 источника из конфигурации backend: `sibur`, `neftegaz`, `chemport`, `metaprom`);
+  - экспорт: `GET /runs/{id}/export`, а также мок-экспорт товаров по фильтрам (CSV/XLSX-заглушка) для `/products`.
+- **WebSocket:** `mockRunSocket.ts` реализует общий интерфейс `RunSocket`: при подключении отдаёт `snapshot`, затем периодические события `stage` / `progress` / `log`, по завершении — `status` / `result`; после `POST /runs/{id}/cancel` присылает отмену. Выбор real/mock — в `shared/ws/index.ts` по `VITE_USE_MOCKS`.
+- **Моковые данные реалистичные:** задачи во всех статусах (`queued`, `running`, `completed`, `failed`, `cancelled`), логи всех уровней, товары с русскими наименованиями, артикулами, контактами, описанием, характеристиками, `keywords`, `score`, ссылками на страницы источников.
+- **Задержки и состояния:** в моках предусмотреть задержки 200–600 мс для демонстрации скелетонов/лоадеров, а также сценарии пустых списков и ошибок (401, 404, 503).
+- **Переключение на backend:** после этапа дизайна `VITE_USE_MOCKS=false` — UI-код не меняется, запросы идут на реальный backend.
+
 ### Axios-клиент (`shared/api/client.ts`)
 
 - `axios.create({ baseURL: import.meta.env.VITE_API_URL, timeout: 30_000 })`.
@@ -460,11 +531,14 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 
 **SourcesPage:** `GET /sources` → таблица.
 
-### Тема
+**На этапе дизайна** все перечисленные потоки работают через MSW и `mockRunSocket` без реального backend; после переключения `VITE_USE_MOCKS=false` — через реальный API.
 
-- `ConfigProvider` c `theme.defaultAlgorithm` / `theme.darkAlgorithm` (Ant Design Vue).
-- Текущая тема в Pinia/`usePreferredDark`; сохраняется в `localStorage` (ключ вида `pf-theme`), начальное значение — из `localStorage` или `prefers-color-scheme`.
+### Тема и шрифт
+
+- `ConfigProvider` c `theme.defaultAlgorithm` / `theme.darkAlgorithm` (Ant Design Vue) и `theme.token.fontFamily` = Inter.
+- Текущая тема в Pinia/`usePreferredDark`; сохраняется в `localStorage` (`pf-theme`), начальное значение — из `localStorage` или `prefers-color-scheme`; на `<html>` выставляется `data-theme="light|dark"` для CSS-переменных своей вёрстки.
 - Переключатель в шапке и на странице логина.
+- Подробности по SCSS/Inter/теме — в разделе 5.
 
 ---
 
@@ -474,13 +548,16 @@ CORS backend: `http://localhost:5173` (`CORS_ORIGINS` в `.env`/`config.py`).
 ```
 VITE_API_URL=http://127.0.0.1:8000/api/v1
 VITE_WS_URL=ws://127.0.0.1:8000
+VITE_USE_MOCKS=true
 ```
 
+- **Этап дизайна:** `VITE_USE_MOCKS=true` — backend не нужен; MSW обслуживает REST, `mockRunSocket` — WebSocket. Для запуска моков: `npx msw init public/ --save` (создаёт `public/mockServiceWorker.js`), запуск MSW worker — в `main.ts` при `VITE_USE_MOCKS === 'true'`.
+- **Интеграция:** после этапа дизайна `VITE_USE_MOCKS=false` — запросы идут на реальный backend по `VITE_API_URL` / `VITE_WS_URL`.
 - Vite dev-сервер: `http://localhost:5173` (именно `localhost`, чтобы совпадать с `CORS_ORIGINS` backend).
 - **Без Vite-прокси**: запросы идут напрямую на `VITE_API_URL` / `VITE_WS_URL`. Для другого origin (прод/стенд) добавить его в `CORS_ORIGINS` backend.
 - Скрипты (после создания каркаса): `npm install`, `npm run dev`, `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run api:types`.
-- `api:types`: генерация `src/shared/api/schema.d.ts` из OpenAPI backend (`openapi-typescript http://127.0.0.1:8000/openapi.json -o src/shared/api/schema.d.ts` или из сохранённого `openapi.json`, если backend не запущен).
-- Backend локально запускается отдельно: uvicorn на `127.0.0.1:8000` + PostgreSQL/Redis + ARQ worker. Если backend не запущен, API недоступен; для UI-разработки/тестов допустимо использовать MSW-моки. Backend сейчас не запущен — поднимем позже.
+- `api:types`: генерация `src/shared/api/schema.d.ts` из OpenAPI backend (`openapi-typescript http://127.0.0.1:8000/openapi.json -o src/shared/api/schema.d.ts` или из сохранённого `openapi.json`, если backend не запущен). Для этапа дизайна типы можно писать вручную по контракту из раздела 6, а при запуске backend — перегенерировать.
+- Backend локально запускается отдельно (для будущей интеграции): uvicorn на `127.0.0.1:8000` + PostgreSQL/Redis + ARQ worker. Сейчас backend не запущен — для дизайна это не нужно.
 - Node.js: **26 LTS** (установлен `26.12.1`).
 
 ---
@@ -550,7 +627,7 @@ VITE_WS_URL=ws://127.0.0.1:8000
 
 ## 11. Качество, тесты, безопасность
 
-- Loading / empty / error состояния на всех страницах; глобальный `ErrorBoundary`-подход Vue (`onErrorCaptured`/`errorHandler`); уведомления Ant Design Vue.
+- Loading / empty / error состояния на всех страницах; лоадеры и скелетоны — по разделу 4.8 (`PageLoader`, `TableSkeleton`, `ContentSkeleton`), с уважением `prefers-reduced-motion`; глобальный `ErrorBoundary`-подход Vue (`onErrorCaptured`/`errorHandler`); уведомления Ant Design Vue.
 - Доступные подписи/клавиатурная навигация для форм и таблиц.
 - Токен не логировать, пароль не хранить; при 401 очищать сессию; токен — в `sessionStorage`.
 - HTML из парсера не рендерить через `v-html`; только текстом.
@@ -564,7 +641,7 @@ VITE_WS_URL=ws://127.0.0.1:8000
 
 - Репозиторий инициализирован; ветки `dev` и `feature/frontend-mvp` созданы от пустого корневого коммита `450686c` (`main`).
 - Разработка ведётся в **`feature/frontend-mvp`**; `dev` — запасная/интеграционная ветка.
-- Автор коммитов — `kavrenuk` (`user.name = kavrenuk`, `user.email = kavrenuk@users.noreply.github.com`, локально в репозитории).
+- Автор коммитов — `kavrenuk` (`user.name = kavrenuk`, `user.email = klavrenuk@yandex.ru`, локально в репозитории).
 - Коммиты — локально; **push — только по явной команде пользователя**.
 - Стандартный `.gitignore` добавлен (`node_modules`, `dist`, `.env*` кроме `.env.example`, кэши, покрытие, IDE/OS-файлы).
 - Работать только в `parser-frontend`; backend не менять без отдельной просьбы.
@@ -575,30 +652,47 @@ VITE_WS_URL=ws://127.0.0.1:8000
 
 ## 13. Открытые вопросы / внешние зависимости
 
-1. **Экспорт товаров на backend:** для обязательного экспорта в `/products` нужен endpoint вида `GET /items/export?run_id=&source_id=&q=&format=csv|xlsx` (точный путь согласовать с backend). В backend сейчас есть только `/runs/{id}/export`. Добавить позже с согласия пользователя.
-2. **Продовый origin/CORS:** какой адрес будет у задеплоенного frontend — добавить в `CORS_ORIGINS` backend.
-3. **Backend локально не запущен:** для интеграции и ручных проверок поднять uvicorn + PostgreSQL/Redis + ARQ worker позже.
+1. **Экспорт товаров на backend:** для обязательного экспорта в `/products` нужен endpoint вида `GET /items/export?run_id=&source_id=&q=&format=csv|xlsx` (точный путь согласовать с backend). В backend сейчас есть только `/runs/{id}/export`. На этапе дизайна используется мок-экспорт; реальный endpoint добавить позже с согласия пользователя. Уточнить при реализации: выгружать все товары по фильтрам (не только текущую страницу) и состав полей/колонок файла.
+2. **Продовый origin/CORS:** какой адрес будет у задеплоенного frontend — добавить в `CORS_ORIGINS` backend (для dev `http://localhost:5173` уже разрешён).
+3. **Интеграция с backend:** backend локально не запущен; понадобится только после этапа дизайна, когда переключим `VITE_USE_MOCKS=false` (поднять uvicorn + PostgreSQL/Redis + ARQ worker).
+4. **Брендинг:** название приложения/логотип/primary-цвет не заданы. По умолчанию — заголовок «Parser Frontend», стандартная тема Ant Design Vue (синий), шрифт Inter.
+5. **Подтверждение запуска:** по умолчанию минимальный вариант — один клик по «Запустить парсер» без дополнительного `Popconfirm`.
 
 Остальные ранее открытые вопросы решены:
-- запуск парсера — минимальный вариант (кнопка → `POST /runs` с `{}`);
+- запуск парсера — минимальный вариант (кнопка → `POST /runs` с `{}`), без модалки выбора источников;
 - отмена — REST `POST /runs/{id}/cancel`;
 - размеры страниц — `tasks` 20, `products` 50, `logs` 200;
 - будущие разделы и заглушки в меню — не добавляем;
 - health-индикатор — не делаем;
-- тема — светлая/тёмная, стандартный механизм Ant Design Vue;
+- тема — светлая/тёмная через Ant Design Vue, при первом входе системная; выбор в `localStorage`;
+- стили — SCSS (Dart Sass), scoped в SFC, `@use`/`@forward`; дизайн-токены AntD Vue;
+- шрифт — Inter (Google Fonts) через `@fontsource-variable/inter`;
+- лоадеры — красивые скелетоны/спиннеры (AntD `Skeleton`/`Spin`/`Progress`, `PageLoader`, `TableSkeleton`, `ContentSkeleton`);
+- данные — на этапе дизайна везде моковые (MSW + mock WS), переключение через `VITE_USE_MOCKS`;
+- фильтры `/products` синхронизируются с URL (`run_id`, `source_id`, `q`, `page`);
+- git-email — `klavrenuk@yandex.ru`;
 - CI/e2e — локально, позже.
 
 ---
 
 ## 14. Roadmap фронтенда
 
-1. Каркас Vite + Vue 3 + TS strict, роутинг, Pinia, Ant Design Vue (`ru_RU`), тема светлая/тёмная, env, axios-клиент, ESLint/Prettier, настройка тестов.
-2. Auth: LoginPage, auth-store (`sessionStorage`), ProtectedRoute, 401-интерцептор, logout, `/auth/me`.
-3. TasksPage + кнопка «Запустить парсер» (`POST /runs` с `{}`).
-4. TaskDetailPage: REST-загрузка, WS-хук, прогресс/логи/отмена (REST), экспорт CSV/XLSX.
-5. ProductsPage: фильтры/поиск/пагинация, таблица, drawer товара, экспорт CSV/XLSX по фильтрам (после появления endpoint на backend).
-6. SourcesPage.
-7. Тесты (Vitest + `@vue/test-utils` + MSW), ErrorBoundary, UX-полировка.
+### Этап 1 — дизайн на моковых данных
+
+1. Каркас Vite + Vue 3 + TS strict, роутинг, Pinia, Ant Design Vue (`ru_RU`), SCSS, Inter, тема светлая/тёмная, лоадеры/скелетоны, env, axios-клиент, ESLint/Prettier, настройка тестов, MSW + mock-адаптер WebSocket (`VITE_USE_MOCKS=true`).
+2. Auth (мок): LoginPage, auth-store (`sessionStorage`), ProtectedRoute, 401-интерцептор, logout, `/auth/me`.
+3. `AppLayout`: меню («Задачи», «Товары», «Источники»), шапка, пользователь, переключатель темы.
+4. TasksPage (мок): таблица задач, пагинация, автообновление, кнопка «Запустить парсер» (`POST /runs` с `{}`), скелетоны/ошибки/пустые состояния.
+5. TaskDetailPage (мок): `TaskProgress`, `LogConsole` с mock WebSocket, отмена (REST), вкладка «Товары задачи», экспорт CSV/XLSX (мок).
+6. ProductsPage (мок): фильтры/поиск/пагинация с синхронизацией URL, таблица, `ProductDrawer`, экспорт CSV/XLSX по фильтрам (мок).
+7. SourcesPage (мок): read-only таблица источников и параметров.
+8. Дизайн-ревью, полировка UI/UX и адаптивности.
+
+### Этап 2 — интеграция с реальным backend
+
+9. Переключить `VITE_USE_MOCKS=false`, запустить backend локально, проверить CORS (`localhost:5173`), реальные auth/runs/items/sources, WebSocket, экспорт задачи.
+10. Согласовать и добавить endpoint экспорта товаров в backend (по фильтрам `run_id`, `source_id`, `q`, формат csv/xlsx) — только с разрешения пользователя; подключить экспорт в `/products`.
+11. Тесты (Vitest + `@vue/test-utils` + MSW), ErrorBoundary, UX-полировка, финальная проверка сценариев.
 
 ---
 
@@ -611,3 +705,4 @@ VITE_WS_URL=ws://127.0.0.1:8000
 5. Не менять backend без отдельной просьбы.
 6. Обновлять `SPEC.md` только по явной команде пользователя.
 7. Текущий объём — только разделы парсинга: «Задачи», «Товары», «Источники». Будущие разделы и health-индикатор не добавлять.
+8. Сначала делаем дизайн на моковых данных (MSW + mock WS, `VITE_USE_MOCKS=true`); реальный backend подключаем позже отдельным этапом.
