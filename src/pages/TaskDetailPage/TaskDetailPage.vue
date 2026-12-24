@@ -15,7 +15,6 @@ import {
   cancelRun,
   downloadRunExport,
   fetchRun,
-  fetchRunLogs,
   fetchSources,
   getErrorMessage,
 } from '@/shared/api';
@@ -25,7 +24,6 @@ import ContentSkeleton from '@/shared/ui/ContentSkeleton.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import { StatusBadge } from '@/entities/run';
 import PageHeader from '@/shared/ui/PageHeader.vue';
-import LogConsole from '@/widgets/LogConsole/LogConsole.vue';
 import CompaniesExplorer from '@/widgets/CompaniesExplorer/CompaniesExplorer.vue';
 import ProductsExplorer from '@/widgets/ProductsExplorer/ProductsExplorer.vue';
 import TaskProgress from '@/widgets/TaskProgress/TaskProgress.vue';
@@ -42,8 +40,6 @@ const taskId = computed<number>(() => {
 
 const {
   liveRun,
-  logs,
-  connectionStatus,
   currentSource,
   currentSourceStatus,
   streamError,
@@ -57,13 +53,6 @@ const runQuery = useQuery({
   retry: false,
 });
 
-const logsQuery = useQuery({
-  queryKey: computed(() => ['task', taskId.value, 'logs']),
-  queryFn: () => fetchRunLogs(taskId.value, 200),
-  enabled: computed(() => taskId.value > 0),
-  retry: false,
-});
-
 const sourcesQuery = useQuery({
   queryKey: ['sources'],
   queryFn: fetchSources,
@@ -73,15 +62,7 @@ const sourcesQuery = useQuery({
 watch(
   () => runQuery.data.value,
   (run) => {
-    if (run) hydrate(run, logsQuery.data.value?.items);
-  },
-  { immediate: true },
-);
-
-watch(
-  () => logsQuery.data.value,
-  (result) => {
-    if (result) hydrate(runQuery.data.value, result.items);
+    if (run) hydrate(run);
   },
   { immediate: true },
 );
@@ -102,7 +83,6 @@ const currentSourceLabel = computed(() => {
   return match?.name ?? currentSource.value;
 });
 
-const activeTab = ref('logs');
 const exporting = ref<ExportFormat | null>(null);
 
 const cancelMutation = useMutation({
@@ -136,7 +116,6 @@ function goBack(): void {
 
 function refreshAll(): void {
   void runQuery.refetch();
-  void logsQuery.refetch();
 }
 </script>
 
@@ -237,34 +216,18 @@ function refreshAll(): void {
         :current-source-status="currentSourceStatus"
       />
 
-      <div class="pf-task-detail__tabs pf-card">
-        <a-tabs v-model:active-key="activeTab" class="pf-task-detail__tabs-inner">
-          <a-tab-pane key="logs">
-            <template #tab>
-              Логи
-              <span class="pf-task-detail__tab-count">{{ logs.length }}</span>
-            </template>
-            <LogConsole :logs="logs" :connection-status="connectionStatus" />
-          </a-tab-pane>
-          <a-tab-pane v-if="!isCompanySearch" key="products">
-            <template #tab>
-              Товары задачи
-              <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
-            </template>
-            <ProductsExplorer
-              :run-id="taskId"
-              :show-run-filter="false"
-              :show-export="false"
-            />
-          </a-tab-pane>
-          <a-tab-pane v-if="isCompanySearch" key="companies">
-            <template #tab>
-              Компании
-              <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
-            </template>
-            <CompaniesExplorer :run-id="taskId" />
-          </a-tab-pane>
-        </a-tabs>
+      <div class="pf-task-detail__results pf-card">
+        <div class="pf-task-detail__results-head">
+          <h3>{{ isCompanySearch ? 'Компании' : 'Товары задачи' }}</h3>
+          <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
+        </div>
+        <ProductsExplorer
+          v-if="!isCompanySearch"
+          :run-id="taskId"
+          :show-run-filter="false"
+          :show-export="false"
+        />
+        <CompaniesExplorer v-else :run-id="taskId" />
       </div>
     </template>
   </div>
@@ -286,17 +249,20 @@ function refreshAll(): void {
   border-radius: 12px;
 }
 
-.pf-task-detail__tabs {
-  padding: 6px 18px 18px;
+.pf-task-detail__results {
+  padding: 18px 20px 20px;
 }
 
-.pf-task-detail__tabs-inner {
-  :deep(.ant-tabs-nav) {
-    margin-bottom: 16px;
-  }
+.pf-task-detail__results-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
 
-  :deep(.ant-tabs-tab) {
-    font-weight: 600;
+  h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--pf-text);
   }
 }
 
@@ -306,7 +272,6 @@ function refreshAll(): void {
   justify-content: center;
   min-width: 22px;
   height: 20px;
-  margin-left: 7px;
   padding: 0 6px;
   border-radius: 99px;
   font-size: 11px;
