@@ -24,10 +24,10 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { key: 'search-settings', label: 'Настройки поиска', to: '/search-settings', icon: SettingOutlined },
   { key: 'tasks', label: 'Задачи', to: '/tasks', icon: UnorderedListOutlined },
   { key: 'products', label: 'Товары', to: '/products', icon: ShoppingOutlined },
   { key: 'sources', label: 'Источники', to: '/sources', icon: GlobalOutlined },
+  { key: 'search-settings', label: 'Настройки поиска', to: '/search-settings', icon: SettingOutlined },
 ];
 
 const route = useRoute();
