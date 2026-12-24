@@ -78,8 +78,7 @@ function logout(): void {
           </svg>
         </span>
         <div class="pf-sidebar__brand-text">
-          <strong>Parser</strong>
-          <span>Frontend · админка</span>
+          <strong>Админка</strong>
         </div>
         <button
           type="button"
