@@ -38,3 +38,34 @@ playwright-report
 *.njsproj
 *.sln
 *.sw?
+
+# Windows OS files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Editors and workspaces
+.fleet
+.zed
+.history
+*.code-workspace
+
+# Additional tool caches
+.sass-cache
+.stylelintcache
+.cache
+.turbo
+.parcel-cache
+.nyc_output
+.vitest
+playwright/.cache
+
+# Temporary files and rotated logs
+*.log.*
+*.tmp
+*.bak
+tmp/
+temp/
+
+# Local npm settings (may contain auth tokens)
+.npmrc
