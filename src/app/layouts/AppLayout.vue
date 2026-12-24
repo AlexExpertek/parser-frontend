@@ -9,7 +9,6 @@ import {
   LogoutOutlined,
   MenuOutlined,
   SettingOutlined,
-  ShoppingOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons-vue';
 
@@ -25,7 +24,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { key: 'tasks', label: 'Задачи', to: '/tasks', icon: UnorderedListOutlined },
-  { key: 'products', label: 'Товары', to: '/products', icon: ShoppingOutlined },
+  // Страница /products скрыта из меню, но маршрут и сама страница сохранены.
   { key: 'sources', label: 'Источники', to: '/sources', icon: GlobalOutlined },
   { key: 'search-settings', label: 'Настройки поиска', to: '/search-settings', icon: SettingOutlined },
 ];
