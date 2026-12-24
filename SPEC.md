@@ -244,10 +244,12 @@ CORS backend разрешает `http://localhost:5173`; Vite dev-сервер �
 - `strict: true`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `vue-tsc --noEmit`.
 - `no-explicit-any: error`; `unknown` + сужение; `import type`; без `@ts-ignore`; ESM-only.
 - `async/await`; ошибки типизируются через `ApiError`/`getErrorMessage`; promise-ошибки обрабатываются в mutation/query.
-- Vitest: `format.spec.ts` (форматирование дат/длительности/скоринга, `filenameFromDisposition`) и `searchConfig.spec.ts` (нормализация/валидация/клонирование словаря) — 9 тестов.
+- Автотесты Vitest (jsdom):
+  - **unit** (`shared/lib/*.spec.ts`, `entities/run/model.spec.ts`): форматирование дат/длительности/скоринга, `filenameFromDisposition`, нормализация/валидация/клонирование словаря, разбор строк и JSON формы источника, подписи статусов/триггеров задач;
+  - **компонентные** (`*.spec.ts` рядом с Vue-компонентами, `@vue/test-utils`): `LoginPage` (валидация и вызов входа), `TasksTable` (клик по строке/ячейке эмитит `open`), `SourceFormModal` (валидация, парсинг полей, payload для `POST/PUT`), `SourcesTable` (создание/редактирование/удаление через модалку и Drawer, ошибки), `SearchSettingsPage` (сохранение версии, история, просмотр JSON, восстановление). API-модули и AntD-компоненты в компонентных тестах мокаются/стабаются; проверяется поведение компонента без браузера.
 - ESLint flat config + Prettier (`singleQuote`, `semi`, `trailingComma: all`, `printWidth: 100`).
-- Проверки: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` — проходят.
-- CI/e2e (Playwright) пока не подключены; всё проверяется локально.
+- Проверки: `npm test` (Vitest, все unit + компонентные), `npm run typecheck`, `npm run lint`, `npm run build` — команды качества; запуск линтера/сборки frontend выполняется по запросу.
+- E2E-тесты (Playwright) и CI пока не подключены; всё проверяется локально.
 
 ---
 
