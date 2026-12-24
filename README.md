@@ -16,8 +16,6 @@ npm run dev
 
 Приложение: <http://localhost:5173>
 
-**Доступ администратора по умолчанию:** логин `admin`, пароль `admin` (из `.env` backend). Авторизация настоящая — JWT от backend, токен хранится в `sessionStorage`.
-
 ## Страницы
 
 - `/login` — центрированный экран авторизации (логин/пароль, JWT).
@@ -64,7 +62,9 @@ Frontend обращается к API напрямую, без Vite-прокси.
 
 ## Структура
 
-Архитектура — FSD-слои `app → pages → widgets → features → shared`.
+Архитектура — FSD-слои `app → pages → widgets → features → entities → shared`.
+
+Сейчас отдельный слой `entities` в коде не выделен: доменные модели и контракты API лежат в `shared/api`. При росте проекта (товары, задачи, источники, статусы) их можно вынести в `entities`.
 
 ```
 src/
@@ -74,6 +74,7 @@ src/
   widgets/    # TasksTable, TaskProgress, LogConsole, ProductsExplorer, ProductDrawer,
               # SourcesTable, SearchSettingsEditor, SearchPreview
   features/   # auth, theme, task-monitor
+  entities/   # пока не выделен; модели и контракты — в shared/api
   shared/     # api (axios), ws, ui, lib, config
 ```
 
