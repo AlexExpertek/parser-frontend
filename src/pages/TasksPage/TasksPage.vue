@@ -134,31 +134,83 @@ function startOverride(): void {
 
 // --- Поиск компаний через Checko (задача company_search) ---
 
-const DEFAULT_OKVED_CODES = [
-  '23.20',
-  '23.20.10',
-  '23.20.20',
-  '23.20.30',
-  '23.20.90',
+const COMPANY_SEARCH_STATE_KEY = 'pf-company-search-last';
+
+const DEFAULT_COMPANY_KEYWORDS = [
+  'алюминий',
+  'теплоизоляция',
+  'утеплитель',
+  'минеральная вата',
 ].join('\n');
 
+const DEFAULT_COMPANY_OKVED = ['24.42', '23.99'].join('\n');
+
+interface StoredCompanySearch {
+  okved?: string;
+  keywords?: string;
+  region?: string;
+  activeOnly?: boolean;
+  useChecko?: boolean;
+  useProductCenter?: boolean;
+  useProizvoditel?: boolean;
+}
+
 const companyOpen = ref(false);
-const companyOkved = ref(DEFAULT_OKVED_CODES);
-const companyKeywords = ref('');
+const companyOkved = ref(DEFAULT_COMPANY_OKVED);
+const companyKeywords = ref(DEFAULT_COMPANY_KEYWORDS);
 const companyRegion = ref('');
 const companyActiveOnly = ref(true);
 const companyUseChecko = ref(true);
 const companyUseProductCenter = ref(true);
 const companyUseProizvoditel = ref(true);
 
+function applyStoredCompanySearch(): void {
+  try {
+    const raw = localStorage.getItem(COMPANY_SEARCH_STATE_KEY);
+    if (!raw) return;
+    const stored = JSON.parse(raw) as StoredCompanySearch;
+    if (typeof stored.okved === 'string') companyOkved.value = stored.okved;
+    if (typeof stored.keywords === 'string') companyKeywords.value = stored.keywords;
+    if (typeof stored.region === 'string') companyRegion.value = stored.region;
+    if (typeof stored.activeOnly === 'boolean') companyActiveOnly.value = stored.activeOnly;
+    if (typeof stored.useChecko === 'boolean') companyUseChecko.value = stored.useChecko;
+    if (typeof stored.useProductCenter === 'boolean') {
+      companyUseProductCenter.value = stored.useProductCenter;
+    }
+    if (typeof stored.useProizvoditel === 'boolean') {
+      companyUseProizvoditel.value = stored.useProizvoditel;
+    }
+  } catch {
+    // ignore invalid stored state
+  }
+}
+
+function saveCompanySearchState(): void {
+  try {
+    const state: StoredCompanySearch = {
+      okved: companyOkved.value,
+      keywords: companyKeywords.value,
+      region: companyRegion.value,
+      activeOnly: companyActiveOnly.value,
+      useChecko: companyUseChecko.value,
+      useProductCenter: companyUseProductCenter.value,
+      useProizvoditel: companyUseProizvoditel.value,
+    };
+    localStorage.setItem(COMPANY_SEARCH_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // localStorage unavailable
+  }
+}
+
 function openCompanyModal(): void {
-  companyOkved.value = DEFAULT_OKVED_CODES;
-  companyKeywords.value = '';
+  companyOkved.value = DEFAULT_COMPANY_OKVED;
+  companyKeywords.value = DEFAULT_COMPANY_KEYWORDS;
   companyRegion.value = '';
   companyActiveOnly.value = true;
   companyUseChecko.value = true;
   companyUseProductCenter.value = true;
   companyUseProizvoditel.value = true;
+  applyStoredCompanySearch();
   companyOpen.value = true;
 }
 
@@ -201,11 +253,6 @@ const companyMutation = useMutation({
 const companyLaunching = computed(() => companyMutation.isPending.value);
 
 function startCompanySearch(): void {
-  const codes = parseCodes(companyOkved.value);
-  if (codes.length === 0) {
-    message.warning('Укажите хотя бы один код ОКВЭД');
-    return;
-  }
   const providers: CompanySearchProvider[] = [];
   if (companyUseChecko.value) providers.push('checko');
   if (companyUseProductCenter.value) providers.push('productcenter');
@@ -214,15 +261,29 @@ function startCompanySearch(): void {
     message.warning('Выберите хотя бы один каталог или Checko');
     return;
   }
+  const codes = parseCodes(companyOkved.value);
+  if (providers.includes('checko') && codes.length === 0) {
+    message.warning('Укажите хотя бы один код ОКВЭД для Checko');
+    return;
+  }
+  const keywords = parseCodes(companyKeywords.value);
+  if (
+    (providers.includes('productcenter') || providers.includes('proizvoditel_rf')) &&
+    keywords.length === 0
+  ) {
+    message.warning('Укажите ключевые слова для ProductCenter и Производитель.рф');
+    return;
+  }
   const region = companyRegion.value.trim();
   if (region && !/^\d{2}$/.test(region)) {
     message.warning('Код региона должен состоять из двух цифр');
     return;
   }
+  saveCompanySearchState();
   companyMutation.mutate({
     providers,
     okved: codes,
-    keywords: parseCodes(companyKeywords.value),
+    keywords,
     region: region || null,
     activeOnly: companyActiveOnly.value,
   });
@@ -348,27 +409,29 @@ function onPageChange(nextPage: number): void {
         <a-alert
           type="info"
           show-icon
-          message="Checko ищет по ОКВЭД (лимит 100 запросов/сутки). ProductCenter и Производитель.рф ищут по ключевым словам каталога — для ОКВЭД 23.20 автоматически используется слово «огнеупор»."
+          message="Checko ищет по кодам ОКВЭД. ProductCenter и Производитель.рф ищут по ключевым словам. Последние введённые параметры запоминаются."
         />
 
         <label class="pf-company-search__field">
-          <span>Коды ОКВЭД-2 <b>*</b></span>
+          <span>Ключевые слова для каталогов</span>
+          <a-textarea
+            v-model:value="companyKeywords"
+            :rows="4"
+            :disabled="companyLaunching"
+            placeholder="По одной фразе в строке, например: алюминий"
+          />
+          <small>Используются в ProductCenter и Производитель.рф; можно писать полные слова или основы.</small>
+        </label>
+
+        <label class="pf-company-search__field">
+          <span>Коды ОКВЭД-2 для Checko</span>
           <a-textarea
             v-model:value="companyOkved"
-            :rows="5"
+            :rows="3"
             :disabled="companyLaunching"
             placeholder="По одному коду на строку"
           />
           <small>По Checko поиск учитывает основные и дополнительные коды ОКВЭД.</small>
-        </label>
-
-        <label class="pf-company-search__field">
-          <span>Ключевые слова для каталогов</span>
-          <a-input
-            v-model:value="companyKeywords"
-            :disabled="companyLaunching"
-            placeholder="Необязательно; для 23.20 подставится «огнеупор»"
-          />
         </label>
 
         <div class="pf-company-search__field">
