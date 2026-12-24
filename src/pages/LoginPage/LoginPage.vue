@@ -166,14 +166,15 @@ async function handleSubmit(): Promise<void> {
 
         <div class="pf-login__demo">
           <div>
-            <span class="pf-login__demo-title">Демо-доступ</span>
+            <span class="pf-login__demo-title">Доступ администратора</span>
             <span class="pf-login__demo-creds pf-mono">admin / admin</span>
           </div>
           <a-button size="small" type="text" @click="fillDemoCredentials">Подставить</a-button>
         </div>
 
-        <p class="pf-login__footnote">
-          Сейчас авторизация работает на моковых данных. Backend подключим позже.
+        <p class="pf-login__panel-note">
+          После входа токен хранится в <span class="pf-mono">sessionStorage</span> и используется для
+          запросов к API и WebSocket.
         </p>
       </section>
     </div>
@@ -415,7 +416,7 @@ async function handleSubmit(): Promise<void> {
   color: var(--pf-text);
 }
 
-.pf-login__footnote {
+.pf-login__panel-note {
   font-size: 12px;
   line-height: 1.5;
   color: var(--pf-text-3);

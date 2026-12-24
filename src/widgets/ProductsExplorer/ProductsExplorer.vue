@@ -331,7 +331,7 @@ function onPageChange(nextPage: number): void {
         />
         <a-input
           v-model:value="searchInput"
-          placeholder="Поиск по наименованию, артикулу, описанию…"
+          placeholder="Поиск по наименованию, артикулу, описанию, e-mail…"
           allow-clear
           class="pf-explorer__search"
           @press-enter="applySearchNow"
@@ -401,7 +401,7 @@ function onPageChange(nextPage: number): void {
               <div class="pf-explorer__product">
                 <span class="pf-explorer__product-icon"><ShoppingOutlined /></span>
                 <div class="pf-explorer__product-text">
-                  <span class="pf-explorer__product-name">{{ record.name }}</span>
+                  <span class="pf-explorer__product-name">{{ record.name ?? 'Без наименования' }}</span>
                   <span class="pf-explorer__product-id pf-mono">ID {{ record.id }} · задача #{{ record.run_id }}</span>
                 </div>
               </div>

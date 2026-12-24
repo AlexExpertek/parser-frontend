@@ -54,7 +54,7 @@ export interface ItemResponse {
   source_id: number;
   page_id: number | null;
   url: string;
-  name: string;
+  name: string | null;
   article: string | null;
   email: string | null;
   phone: string | null;
@@ -74,9 +74,9 @@ export interface SourceResponse {
   base_url: string;
   start_urls: string[];
   mode: string;
-  max_pages: number;
-  max_depth: number;
-  delay_seconds: number;
+  max_pages: number | null;
+  max_depth: number | null;
+  delay_seconds: number | null;
   obey_robots: boolean;
   include_patterns: string[];
   exclude_patterns: string[];

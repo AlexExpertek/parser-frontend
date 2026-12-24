@@ -159,7 +159,8 @@ defineExpose({ refresh });
             </template>
             <template v-else-if="column.key === 'limits'">
               <span class="pf-mono pf-sources__limits">
-                {{ record.max_pages }} стр. · глубина {{ record.max_depth }} · {{ record.delay_seconds }} с
+                {{ record.max_pages ?? '—' }} стр. · глубина {{ record.max_depth ?? '—' }} ·
+                {{ record.delay_seconds ?? '—' }} с
               </span>
             </template>
             <template v-else-if="column.key === 'robots'">
@@ -224,9 +225,9 @@ defineExpose({ refresh });
         <section class="pf-source-drawer__section">
           <h3>Параметры обхода</h3>
           <div class="pf-source-drawer__grid">
-            <div><span>Макс. страниц</span><strong>{{ selected.max_pages }}</strong></div>
-            <div><span>Макс. глубина</span><strong>{{ selected.max_depth }}</strong></div>
-            <div><span>Задержка</span><strong>{{ selected.delay_seconds }} с</strong></div>
+            <div><span>Макс. страниц</span><strong>{{ selected.max_pages ?? '—' }}</strong></div>
+            <div><span>Макс. глубина</span><strong>{{ selected.max_depth ?? '—' }}</strong></div>
+            <div><span>Задержка</span><strong>{{ selected.delay_seconds ?? '—' }} с</strong></div>
             <div><span>Obey robots.txt</span><strong>{{ selected.obey_robots ? 'Да' : 'Нет' }}</strong></div>
           </div>
         </section>

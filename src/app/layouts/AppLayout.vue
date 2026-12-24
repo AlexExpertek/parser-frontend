@@ -14,7 +14,6 @@ import {
 
 import { useAuthStore } from '@/features/auth/authStore';
 import ThemeToggle from '@/features/theme/ThemeToggle.vue';
-import { env } from '@/shared/config/env';
 
 interface NavItem {
   key: string;
@@ -102,13 +101,6 @@ function logout(): void {
           <span>{{ item.label }}</span>
         </router-link>
       </nav>
-
-      <div class="pf-sidebar__footer">
-        <div v-if="env.useMocks" class="pf-sidebar__hint">
-          <span class="pf-sidebar__hint-dot" />
-          Демо-режим · моковые данные
-        </div>
-      </div>
     </aside>
 
     <div v-if="mobileOpen" class="pf-layout__scrim" @click="mobileOpen = false" />
@@ -259,34 +251,6 @@ function logout(): void {
 .pf-sidebar__link-icon {
   font-size: 16px;
   opacity: 0.95;
-}
-
-.pf-sidebar__footer {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 8px 0;
-}
-
-.pf-sidebar__hint {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 11px;
-  border-radius: 10px;
-  font-size: 11.5px;
-  color: var(--pf-sidebar-text);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--pf-sidebar-border);
-}
-
-.pf-sidebar__hint-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  animation: pfPulse 1.8s ease-in-out infinite;
 }
 
 .pf-layout__main {

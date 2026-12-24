@@ -62,7 +62,7 @@ function close(): void {
               ✕
             </button>
           </div>
-          <h2 class="pf-product-drawer__name">{{ item.name }}</h2>
+          <h2 class="pf-product-drawer__name">{{ item.name ?? 'Без наименования' }}</h2>
           <div class="pf-product-drawer__hero-meta">
             <span class="pf-product-drawer__article pf-mono">
               <TagOutlined /> {{ item.article ?? 'Артикул не указан' }}
