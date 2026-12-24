@@ -69,14 +69,6 @@ function logout(): void {
   <div class="pf-layout">
     <aside class="pf-sidebar" :class="{ 'pf-sidebar--open': mobileOpen }">
       <div class="pf-sidebar__brand">
-        <span class="pf-sidebar__logo">
-          <svg viewBox="0 0 64 64" width="22" height="22" aria-hidden="true">
-            <path
-              d="M20 45V19h12.5c6.4 0 10.5 3.7 10.5 9.4 0 5.8-4.1 9.5-10.5 9.5H27.5V45H20Zm7.5-13.4h4.2c2.7 0 4.3-1.2 4.3-3.2 0-1.9-1.6-3.1-4.3-3.1h-4.2v6.3Z"
-              fill="currentColor"
-            />
-          </svg>
-        </span>
         <div class="pf-sidebar__brand-text">
           <strong>Админка</strong>
         </div>
@@ -169,18 +161,6 @@ function logout(): void {
   align-items: center;
   gap: 11px;
   padding: 4px 6px 20px;
-}
-
-.pf-sidebar__logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  color: #fff;
-  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-  box-shadow: 0 8px 18px rgba(29, 78, 216, 0.4);
 }
 
 .pf-sidebar__brand-text {
