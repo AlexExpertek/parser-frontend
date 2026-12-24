@@ -64,8 +64,8 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  const title = typeof to.meta.title === 'string' ? to.meta.title : 'Parser Frontend';
-  document.title = `${title} · Parser Frontend`;
+  const title = typeof to.meta.title === 'string' ? to.meta.title : 'Админка';
+  document.title = `${title} · Админка`;
 
   const auth = useAuthStore();
 

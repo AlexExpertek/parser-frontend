@@ -45,7 +45,7 @@ const activeKey = computed(() => {
 
 const pageTitle = computed(() => {
   const title = route.meta.title;
-  return typeof title === 'string' ? title : 'Parser Frontend';
+  return typeof title === 'string' ? title : 'Админка';
 });
 
 const userName = computed(() => auth.user?.username ?? 'admin');
