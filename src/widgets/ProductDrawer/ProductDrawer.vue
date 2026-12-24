@@ -92,11 +92,6 @@ function close(): void {
           </div>
 
           <section class="pf-product-drawer__section">
-            <h3>Описание</h3>
-            <p class="pf-product-drawer__description">{{ item.description ?? 'Описание отсутствует.' }}</p>
-          </section>
-
-          <section class="pf-product-drawer__section">
             <h3>Контакты</h3>
             <div class="pf-product-drawer__contacts">
               <template v-if="item.emails.length > 0 || item.email">
@@ -323,13 +318,6 @@ function close(): void {
     padding-top: 18px;
     border-top: 1px dashed var(--pf-border);
   }
-}
-
-.pf-product-drawer__description {
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--pf-text);
-  white-space: pre-line;
 }
 
 .pf-product-drawer__contacts {
