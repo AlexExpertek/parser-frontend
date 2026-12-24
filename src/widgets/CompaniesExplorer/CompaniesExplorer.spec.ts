@@ -173,7 +173,7 @@ describe('CompaniesExplorer', () => {
     await wrapper.find('tbody tr').trigger('click');
     expect(wrapper.find('.drawer-stub').exists()).toBe(true);
     expect(wrapper.find('.drawer-stub').text()).toContain('Сайт не загружен');
-    expect(buttonByText(wrapper, 'Загрузить контакты из Checko').exists()).toBe(true);
+    expect(buttonByText(wrapper, 'Загрузить контакты из Чекко').exists()).toBe(true);
   });
 
   it('enriches contacts and creates a source from the company card', async () => {
@@ -187,7 +187,7 @@ describe('CompaniesExplorer', () => {
       limit: 20,
       offset: 0,
     });
-    await buttonByText(wrapper, 'Загрузить контакты из Checko').trigger('click');
+    await buttonByText(wrapper, 'Загрузить контакты из Чекко').trigger('click');
     await flushPromises();
 
     expect(apiMocks.enrichCompany).toHaveBeenCalledWith(1);

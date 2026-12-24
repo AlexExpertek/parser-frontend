@@ -14,7 +14,7 @@ export interface CompanySearchRequest {
   providers: CompanySearchProvider[];
   okved_codes: string[];
   keywords?: string[];
-  region?: string | null;
+  regions?: string[];
   active_only?: boolean;
 }
 

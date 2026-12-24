@@ -13,7 +13,7 @@ const explorerRef = ref<InstanceType<typeof CompaniesExplorer> | null>(null);
     <PageHeader
       eyebrow="Компании"
       title="Компании"
-      subtitle="Производители из Checko и каталогов: загрузите контакты, создайте источник и обходите сайт парсером"
+      subtitle="Производители из Чекко и каталогов: загрузите контакты, создайте источник и обходите сайт парсером"
     >
       <template #actions>
         <a-button @click="explorerRef?.refresh()">

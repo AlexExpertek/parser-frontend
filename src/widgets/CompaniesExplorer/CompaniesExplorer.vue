@@ -136,7 +136,7 @@ async function enrichSelected(): Promise<void> {
   try {
     const updated = await enrichCompany(selected.value.id);
     selected.value = updated;
-    message.success('Контакты загружены из Checko');
+    message.success('Контакты загружены из Чекко');
     await queryClient.invalidateQueries({ queryKey: ['companies'] });
   } catch (error) {
     message.error(getErrorMessage(error));
@@ -165,7 +165,7 @@ function openSources(): void {
 }
 
 function providerLabel(provider: string): string {
-  if (provider === 'checko') return 'Checko';
+  if (provider === 'checko') return 'Чекко';
   if (provider === 'productcenter') return 'ProductCenter';
   if (provider === 'proizvoditel_rf') return 'Производитель.рф';
   return provider;
@@ -299,7 +299,7 @@ defineExpose({ refresh });
             @click="enrichSelected"
           >
             <template #icon><ReloadOutlined /></template>
-            Загрузить контакты из Checko
+            Загрузить контакты из Чекко
           </a-button>
           <a-button
             v-if="selected.website && !selected.source_id"
@@ -366,7 +366,7 @@ defineExpose({ refresh });
             </a>
           </div>
           <span v-else class="pf-muted">
-            Сайт не загружен. Нажмите «Загрузить контакты из Checko».
+            Сайт не загружен. Нажмите «Загрузить контакты из Чекко».
           </span>
 
           <div v-if="selected.emails.length || selected.phones.length" class="pf-company-drawer__contacts">

@@ -28,7 +28,7 @@ const stageText = computed(() => {
   if (props.run.cancel_requested && isActive.value) return 'Запрошена отмена задачи';
   if (props.run.status === 'queued') return 'Задача в очереди — ожидает запуска';
   if (props.run.status === 'running') {
-    if (isCompanySearch.value) return 'Идёт поиск компаний в Checko';
+    if (isCompanySearch.value) return 'Идёт поиск компаний в Чекко';
     const source = props.currentSourceLabel ?? 'определяется источник';
     return props.currentSourceStatus === 'finished'
       ? `Завершён источник: ${source}`

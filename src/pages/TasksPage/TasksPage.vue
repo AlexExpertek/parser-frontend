@@ -27,6 +27,7 @@ import {
   hasSearchRules,
   normalizeSearchConfig,
 } from '@/shared/lib/searchConfig';
+import { ALL_REGION_CODES, RUSSIAN_REGIONS } from '@/shared/lib/regions';
 import ContentSkeleton from '@/shared/ui/ContentSkeleton.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import PageHeader from '@/shared/ui/PageHeader.vue';
@@ -148,7 +149,7 @@ const DEFAULT_COMPANY_OKVED = ['24.42', '23.99'].join('\n');
 interface StoredCompanySearch {
   okved?: string;
   keywords?: string;
-  region?: string;
+  regions?: string[];
   activeOnly?: boolean;
   useChecko?: boolean;
   useProductCenter?: boolean;
@@ -158,7 +159,7 @@ interface StoredCompanySearch {
 const companyOpen = ref(false);
 const companyOkved = ref(DEFAULT_COMPANY_OKVED);
 const companyKeywords = ref(DEFAULT_COMPANY_KEYWORDS);
-const companyRegion = ref('');
+const companyRegions = ref<string[]>([...ALL_REGION_CODES]);
 const companyActiveOnly = ref(true);
 const companyUseChecko = ref(true);
 const companyUseProductCenter = ref(true);
@@ -171,7 +172,11 @@ function applyStoredCompanySearch(): void {
     const stored = JSON.parse(raw) as StoredCompanySearch;
     if (typeof stored.okved === 'string') companyOkved.value = stored.okved;
     if (typeof stored.keywords === 'string') companyKeywords.value = stored.keywords;
-    if (typeof stored.region === 'string') companyRegion.value = stored.region;
+    if (Array.isArray(stored.regions)) {
+      companyRegions.value = stored.regions.filter(
+        (item): item is string => typeof item === 'string',
+      );
+    }
     if (typeof stored.activeOnly === 'boolean') companyActiveOnly.value = stored.activeOnly;
     if (typeof stored.useChecko === 'boolean') companyUseChecko.value = stored.useChecko;
     if (typeof stored.useProductCenter === 'boolean') {
@@ -190,7 +195,7 @@ function saveCompanySearchState(): void {
     const state: StoredCompanySearch = {
       okved: companyOkved.value,
       keywords: companyKeywords.value,
-      region: companyRegion.value,
+      regions: [...companyRegions.value],
       activeOnly: companyActiveOnly.value,
       useChecko: companyUseChecko.value,
       useProductCenter: companyUseProductCenter.value,
@@ -205,13 +210,35 @@ function saveCompanySearchState(): void {
 function openCompanyModal(): void {
   companyOkved.value = DEFAULT_COMPANY_OKVED;
   companyKeywords.value = DEFAULT_COMPANY_KEYWORDS;
-  companyRegion.value = '';
+  companyRegions.value = [...ALL_REGION_CODES];
   companyActiveOnly.value = true;
   companyUseChecko.value = true;
   companyUseProductCenter.value = true;
   companyUseProizvoditel.value = true;
   applyStoredCompanySearch();
   companyOpen.value = true;
+}
+
+const allRegionsSelected = computed(
+  () =>
+    companyRegions.value.length === 0 ||
+    companyRegions.value.length === ALL_REGION_CODES.length,
+);
+const regionMaxTags = computed(() => (allRegionsSelected.value ? 0 : 4));
+
+function formatRegionsPlaceholder(omittedValues: unknown[]): string {
+  if (allRegionsSelected.value) return 'Все регионы (РФ)';
+  return `ещё ${omittedValues.length}`;
+}
+
+function regionsForPayload(): string[] {
+  if (
+    companyRegions.value.length === 0 ||
+    companyRegions.value.length === ALL_REGION_CODES.length
+  ) {
+    return [];
+  }
+  return [...companyRegions.value];
 }
 
 function parseCodes(value: string): string[] {
@@ -226,7 +253,7 @@ const companyMutation = useMutation({
     providers: CompanySearchProvider[];
     okved: string[];
     keywords: string[];
-    region: string | null;
+    regions: string[];
     activeOnly: boolean;
   }) =>
     createRun({
@@ -235,7 +262,7 @@ const companyMutation = useMutation({
         providers: payload.providers,
         okved_codes: payload.okved,
         keywords: payload.keywords,
-        region: payload.region,
+        regions: payload.regions,
         active_only: payload.activeOnly,
       },
     }),
@@ -258,12 +285,12 @@ function startCompanySearch(): void {
   if (companyUseProductCenter.value) providers.push('productcenter');
   if (companyUseProizvoditel.value) providers.push('proizvoditel_rf');
   if (providers.length === 0) {
-    message.warning('Выберите хотя бы один каталог или Checko');
+    message.warning('Выберите хотя бы один каталог или Чекко');
     return;
   }
   const codes = parseCodes(companyOkved.value);
   if (providers.includes('checko') && codes.length === 0) {
-    message.warning('Укажите хотя бы один код ОКВЭД для Checko');
+    message.warning('Укажите хотя бы один код ОКВЭД для Чекко');
     return;
   }
   const keywords = parseCodes(companyKeywords.value);
@@ -274,17 +301,13 @@ function startCompanySearch(): void {
     message.warning('Укажите ключевые слова для ProductCenter и Производитель.рф');
     return;
   }
-  const region = companyRegion.value.trim();
-  if (region && !/^\d{2}$/.test(region)) {
-    message.warning('Код региона должен состоять из двух цифр');
-    return;
-  }
+  const regionCodes = regionsForPayload();
   saveCompanySearchState();
   companyMutation.mutate({
     providers,
     okved: codes,
     keywords,
-    region: region || null,
+    regions: regionCodes,
     activeOnly: companyActiveOnly.value,
   });
 }
@@ -409,7 +432,7 @@ function onPageChange(nextPage: number): void {
         <a-alert
           type="info"
           show-icon
-          message="Checko ищет по кодам ОКВЭД. ProductCenter и Производитель.рф ищут по ключевым словам. Последние введённые параметры запоминаются."
+          message="Чекко ищет по кодам ОКВЭД. ProductCenter и Производитель.рф ищут по ключевым словам. Последние введённые параметры запоминаются."
         />
 
         <label class="pf-company-search__field">
@@ -424,21 +447,21 @@ function onPageChange(nextPage: number): void {
         </label>
 
         <label class="pf-company-search__field">
-          <span>Коды ОКВЭД-2 для Checko</span>
+          <span>Коды ОКВЭД-2 для Чекко</span>
           <a-textarea
             v-model:value="companyOkved"
             :rows="3"
             :disabled="companyLaunching"
             placeholder="По одному коду на строку"
           />
-          <small>По Checko поиск учитывает основные и дополнительные коды ОКВЭД.</small>
+          <small>По Чекко поиск учитывает основные и дополнительные коды ОКВЭД.</small>
         </label>
 
         <div class="pf-company-search__field">
           <span>Где искать</span>
           <div class="pf-company-search__providers">
             <a-checkbox v-model:checked="companyUseChecko" :disabled="companyLaunching">
-              Checko API
+              Чекко
             </a-checkbox>
             <a-checkbox v-model:checked="companyUseProductCenter" :disabled="companyLaunching">
               ProductCenter
@@ -449,21 +472,30 @@ function onPageChange(nextPage: number): void {
           </div>
         </div>
 
-        <div class="pf-company-search__grid">
-          <label class="pf-company-search__field">
-            <span>Код региона</span>
-            <a-input
-              v-model:value="companyRegion"
-              :maxlength="2"
-              :disabled="companyLaunching"
-              placeholder="Необязательно, 2 цифры"
-            />
-          </label>
-          <div class="pf-company-search__active">
-            <a-checkbox v-model:checked="companyActiveOnly" :disabled="companyLaunching">
-              Только действующие компании
-            </a-checkbox>
-          </div>
+        <label class="pf-company-search__field">
+          <span>Регионы для Чекко</span>
+          <a-select
+            v-model:value="companyRegions"
+            mode="multiple"
+            :options="RUSSIAN_REGIONS"
+            :disabled="companyLaunching"
+            option-filter-prop="label"
+            :max-tag-count="regionMaxTags"
+            :max-tag-placeholder="formatRegionsPlaceholder"
+            allow-clear
+            placeholder="Все регионы (РФ)"
+            class="pf-company-search__regions"
+          />
+          <small>
+            По умолчанию выбраны все регионы — поиск по РФ. Если оставить пусто — тоже по
+            всей России. Регион применяется к поиску в Чекко.
+          </small>
+        </label>
+
+        <div class="pf-company-search__active">
+          <a-checkbox v-model:checked="companyActiveOnly" :disabled="companyLaunching">
+            Только действующие компании
+          </a-checkbox>
         </div>
 
         <div class="pf-company-search__footer">
@@ -557,17 +589,14 @@ function onPageChange(nextPage: number): void {
   }
 }
 
-.pf-company-search__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
-  align-items: end;
+.pf-company-search__regions {
+  width: 100%;
 }
 
 .pf-company-search__active {
   display: flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 24px;
 }
 
 .pf-company-search__providers {
