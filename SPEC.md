@@ -156,7 +156,7 @@ src/
   widgets/
     TasksTable/TasksTable.vue         # таблица задач + пагинация
     TaskProgress/TaskProgress.vue     # прогресс/этап/метрики задачи
-    LogConsole/LogConsole.vue         # live-логи
+    LogConsole/LogConsole.vue         # live-логи (не используется в карточке задачи)
     CompaniesExplorer/CompaniesExplorer.vue # компании + фильтры + drawer + контакты/источник
     ProductsExplorer/ProductsExplorer.vue  # фильтры+таблица+URL sync+экспорт+drawer
     ProductDrawer/ProductDrawer.vue   # карточка товара
@@ -251,7 +251,7 @@ CORS backend разрешает `http://localhost:5173`; Vite dev-сервер �
 - `strict: true`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `vue-tsc --noEmit`.
 - `no-explicit-any: error`; `unknown` + сужение; `import type`; без `@ts-ignore`; ESM-only.
 - `async/await`; ошибки типизируются через `ApiError`/`getErrorMessage`; promise-ошибки обрабатываются в mutation/query.
-- Автотесты Vitest (jsdom):
+- Автотесты Vitest (jsdom) — **31 тест в 10 файлах**:
   - **unit** (`shared/lib/*.spec.ts`, `entities/run/model.spec.ts`): форматирование дат/длительности/скоринга, `filenameFromDisposition`, нормализация/валидация/клонирование словаря, разбор строк и JSON формы источника, подписи статусов/триггеров задач;
   - **компонентные** (`*.spec.ts` рядом с Vue-компонентами, `@vue/test-utils`): `LoginPage` (валидация и вызов входа), `TasksTable` (клик по строке/ячейке эмитит `open`), `SourceFormModal` (валидация, парсинг полей, payload для `POST/PUT`), `SourcesTable` (создание/редактирование/удаление через модалку и Drawer, ошибки), `CompaniesExplorer` (загрузка списка, enrich контактов, создание источника), `SearchSettingsPage` (сохранение версии, история, просмотр JSON, восстановление). API-модули и AntD-компоненты в компонентных тестах мокаются/стабаются; проверяется поведение компонента без браузера.
 - ESLint flat config + Prettier (`singleQuote`, `semi`, `trailingComma: all`, `printWidth: 100`).
