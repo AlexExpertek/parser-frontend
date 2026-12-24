@@ -17,7 +17,11 @@ import {
   fetchSearchSettings,
   getErrorMessage,
 } from '@/shared/api';
-import type { RunListResponse, SearchConfig } from '@/shared/api/types';
+import type {
+  CompanySearchProvider,
+  RunListResponse,
+  SearchConfig,
+} from '@/shared/api/types';
 import {
   emptySearchConfig,
   hasSearchRules,
@@ -140,13 +144,21 @@ const DEFAULT_OKVED_CODES = [
 
 const companyOpen = ref(false);
 const companyOkved = ref(DEFAULT_OKVED_CODES);
+const companyKeywords = ref('');
 const companyRegion = ref('');
 const companyActiveOnly = ref(true);
+const companyUseChecko = ref(true);
+const companyUseProductCenter = ref(true);
+const companyUseProizvoditel = ref(true);
 
 function openCompanyModal(): void {
   companyOkved.value = DEFAULT_OKVED_CODES;
+  companyKeywords.value = '';
   companyRegion.value = '';
   companyActiveOnly.value = true;
+  companyUseChecko.value = true;
+  companyUseProductCenter.value = true;
+  companyUseProizvoditel.value = true;
   companyOpen.value = true;
 }
 
@@ -158,19 +170,26 @@ function parseCodes(value: string): string[] {
 }
 
 const companyMutation = useMutation({
-  mutationFn: (payload: { okved: string[]; region: string | null; activeOnly: boolean }) =>
+  mutationFn: (payload: {
+    providers: CompanySearchProvider[];
+    okved: string[];
+    keywords: string[];
+    region: string | null;
+    activeOnly: boolean;
+  }) =>
     createRun({
       kind: 'company_search',
       company_search: {
-        providers: ['checko'],
+        providers: payload.providers,
         okved_codes: payload.okved,
+        keywords: payload.keywords,
         region: payload.region,
         active_only: payload.activeOnly,
       },
     }),
   onSuccess: async (run) => {
     companyOpen.value = false;
-    message.success(`Задача #${run.id} создана — ищем компании в Checko`);
+    message.success(`Задача #${run.id} создана — ищем компании`);
     await queryClient.invalidateQueries({ queryKey: ['tasks'] });
     await router.push({ name: 'task-detail', params: { id: run.id } });
   },
@@ -187,13 +206,23 @@ function startCompanySearch(): void {
     message.warning('Укажите хотя бы один код ОКВЭД');
     return;
   }
+  const providers: CompanySearchProvider[] = [];
+  if (companyUseChecko.value) providers.push('checko');
+  if (companyUseProductCenter.value) providers.push('productcenter');
+  if (companyUseProizvoditel.value) providers.push('proizvoditel_rf');
+  if (providers.length === 0) {
+    message.warning('Выберите хотя бы один каталог или Checko');
+    return;
+  }
   const region = companyRegion.value.trim();
   if (region && !/^\d{2}$/.test(region)) {
     message.warning('Код региона должен состоять из двух цифр');
     return;
   }
   companyMutation.mutate({
+    providers,
     okved: codes,
+    keywords: parseCodes(companyKeywords.value),
     region: region || null,
     activeOnly: companyActiveOnly.value,
   });
@@ -319,19 +348,43 @@ function onPageChange(nextPage: number): void {
         <a-alert
           type="info"
           show-icon
-          message="Поиск идёт через Checko API по кодам ОКВЭД. Бесплатный лимит — 100 запросов в сутки; один запуск тратит по одному запросу на каждый код ОКВЭД."
+          message="Checko ищет по ОКВЭД (лимит 100 запросов/сутки). ProductCenter и Производитель.рф ищут по ключевым словам каталога — для ОКВЭД 23.20 автоматически используется слово «огнеупор»."
         />
 
         <label class="pf-company-search__field">
           <span>Коды ОКВЭД-2 <b>*</b></span>
           <a-textarea
             v-model:value="companyOkved"
-            :rows="6"
+            :rows="5"
             :disabled="companyLaunching"
             placeholder="По одному коду на строку"
           />
-          <small>Поиск учитывает основные и дополнительные коды ОКВЭД.</small>
+          <small>По Checko поиск учитывает основные и дополнительные коды ОКВЭД.</small>
         </label>
+
+        <label class="pf-company-search__field">
+          <span>Ключевые слова для каталогов</span>
+          <a-input
+            v-model:value="companyKeywords"
+            :disabled="companyLaunching"
+            placeholder="Необязательно; для 23.20 подставится «огнеупор»"
+          />
+        </label>
+
+        <div class="pf-company-search__field">
+          <span>Где искать</span>
+          <div class="pf-company-search__providers">
+            <a-checkbox v-model:checked="companyUseChecko" :disabled="companyLaunching">
+              Checko API
+            </a-checkbox>
+            <a-checkbox v-model:checked="companyUseProductCenter" :disabled="companyLaunching">
+              ProductCenter
+            </a-checkbox>
+            <a-checkbox v-model:checked="companyUseProizvoditel" :disabled="companyLaunching">
+              Производитель.рф
+            </a-checkbox>
+          </div>
+        </div>
 
         <div class="pf-company-search__grid">
           <label class="pf-company-search__field">
@@ -348,12 +401,6 @@ function onPageChange(nextPage: number): void {
               Только действующие компании
             </a-checkbox>
           </div>
-        </div>
-
-        <div class="pf-company-search__provider">
-          <span>Провайдер:</span>
-          <a-tag color="blue">Checko API</a-tag>
-          <span class="pf-muted">ProductCenter и Производитель.рф добавим позже</span>
         </div>
 
         <div class="pf-company-search__footer">
@@ -460,13 +507,15 @@ function onPageChange(nextPage: number): void {
   min-height: 32px;
 }
 
-.pf-company-search__provider {
+.pf-company-search__providers {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
   flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--pf-text-2);
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--pf-border);
+  background: var(--pf-surface-2);
 }
 
 .pf-company-search__footer {

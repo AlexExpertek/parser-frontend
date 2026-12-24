@@ -8,9 +8,12 @@ export type ExportFormat = 'csv' | 'xlsx';
 
 export type RunKind = 'crawl' | 'company_search';
 
+export type CompanySearchProvider = 'checko' | 'productcenter' | 'proizvoditel_rf';
+
 export interface CompanySearchRequest {
-  providers: ['checko'];
+  providers: CompanySearchProvider[];
   okved_codes: string[];
+  keywords?: string[];
   region?: string | null;
   active_only?: boolean;
 }

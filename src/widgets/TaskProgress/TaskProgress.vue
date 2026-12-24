@@ -83,7 +83,7 @@ const statusIcon = computed(() => {
         </div>
         <div>
           <span class="pf-task-progress__label">
-            {{ isCompanySearch ? 'Запросов к API' : 'Страниц обработано' }}
+            {{ isCompanySearch ? 'Шагов поиска' : 'Страниц обработано' }}
           </span>
           <strong class="pf-task-progress__value">{{ formatNumber(run.pages_processed) }}</strong>
         </div>
