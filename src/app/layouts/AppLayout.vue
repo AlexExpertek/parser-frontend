@@ -8,6 +8,7 @@ import {
   GlobalOutlined,
   LogoutOutlined,
   MenuOutlined,
+  SettingOutlined,
   ShoppingOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons-vue';
@@ -26,6 +27,7 @@ const navItems: NavItem[] = [
   { key: 'tasks', label: 'Задачи', to: '/tasks', icon: UnorderedListOutlined },
   { key: 'products', label: 'Товары', to: '/products', icon: ShoppingOutlined },
   { key: 'sources', label: 'Источники', to: '/sources', icon: GlobalOutlined },
+  { key: 'search-settings', label: 'Настройки поиска', to: '/search-settings', icon: SettingOutlined },
 ];
 
 const route = useRoute();
@@ -37,6 +39,7 @@ const activeKey = computed(() => {
   if (route.path.startsWith('/tasks')) return 'tasks';
   if (route.path.startsWith('/products')) return 'products';
   if (route.path.startsWith('/sources')) return 'sources';
+  if (route.path.startsWith('/search-settings')) return 'search-settings';
   return '';
 });
 

@@ -39,6 +39,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/pages/SourcesPage/SourcesPage.vue'),
         meta: { title: 'Источники' },
       },
+      {
+        path: 'search-settings',
+        name: 'search-settings',
+        component: () => import('@/pages/SearchSettingsPage/SearchSettingsPage.vue'),
+        meta: { title: 'Настройки поиска' },
+      },
     ],
   },
   {

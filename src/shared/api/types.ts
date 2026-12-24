@@ -38,6 +38,7 @@ export interface RunResponse {
 
 export interface RunCreateRequest {
   source_keys?: string[];
+  search_config?: SearchConfig;
 }
 
 export interface RunLogResponse {
@@ -105,4 +106,53 @@ export interface ItemsQuery {
   q?: string;
   limit?: number;
   offset?: number;
+}
+
+export interface WeightedPhrase {
+  term: string;
+  weight: number;
+}
+
+export interface SearchConfig {
+  terms?: string[];
+  stop_words?: string[];
+  priority_phrases: WeightedPhrase[];
+  material_terms: string[];
+  product_terms: string[];
+  material_product_weight: number;
+  boost_terms: string[];
+  boost_weight: number;
+}
+
+export interface SearchSettingsResponse {
+  id: number;
+  version: number;
+  config: SearchConfig;
+  comment: string | null;
+  created_by: string | null;
+  created_at: string;
+  is_active: boolean;
+}
+
+export interface SearchSettingsHistoryResponse {
+  items: SearchSettingsResponse[];
+  total: number;
+}
+
+export interface SearchSettingsSaveRequest {
+  config: SearchConfig;
+  comment?: string | null;
+}
+
+export interface SearchSettingsPreviewRequest {
+  name: string;
+  description: string;
+  characteristics: Record<string, unknown>;
+  config?: SearchConfig;
+}
+
+export interface SearchSettingsPreviewResponse {
+  keywords: string[];
+  score: number;
+  matched: boolean;
 }

@@ -43,13 +43,14 @@
 | `/tasks/:id` | TaskDetailPage | защищённая | Карточка задачи: статус/прогресс/этап, live-логи по WS, отмена, товары задачи, экспорт CSV/XLSX |
 | `/products` | ProductsPage | защищённая | Все товары: фильтры `run_id`, `source_id`, поиск `q`, серверная пагинация, drawer товара, экспорт CSV/XLSX |
 | `/sources` | SourcesPage | защищённая | Источники и их параметры (read-only) |
+| `/search-settings` | SearchSettingsPage | защищённая (админ) | Глобальный словарь поиска: фразы/веса, материал, продукция, boost-термины, предпросмотр, история версий |
 | `*` | NotFoundPage | публичная | 404 со ссылкой на `/tasks` |
 
 Все защищённые страницы обёрнуты в `AppLayout` (сайдбар, шапка, пользователь, тема, выход).
 
 ### 3.1. AppLayout
 
-- Меню: **Задачи** (`/tasks`), **Товары** (`/products`), **Источники** (`/sources`).
+- Меню: **Задачи** (`/tasks`), **Товары** (`/products`), **Источники** (`/sources`), **Настройки поиска** (`/search-settings`).
 - Шапка: название раздела, переключатель темы, пользователь (`GET /auth/me`, `username`), выход (`auth.logout()` → `/login`).
 - Мобильный режим: сайдбар открывается кнопкой-меню, закрывается по оверлею/переходу.
 - Будущие разделы (RAG, Битрикс24, рассылка, планировщик) и health-индикатор не добавляются.
@@ -65,8 +66,9 @@
 
 ### 3.3. TasksPage (`/tasks`)
 
-- Заголовок, кнопки «Обновить» и **«Запустить парсер»**.
-- Запуск: `POST /runs` с `{}` (backend обходит все включённые источники), на время запроса кнопка в loading; при ошибке — уведомление, при успехе — сообщение и переход на `/tasks/{id}`.
+- Заголовок, кнопки «Обновить», **«Со своими словами»** и **«Запустить парсер»**.
+- Запуск: `POST /runs` с `{}` (backend обходит все включённые источники и берёт активную глобальную версию словаря), на время запроса кнопка в loading; при ошибке — уведомление, при успехе — сообщение и переход на `/tasks/{id}`.
+- **«Запустить со своими словами»**: модалка `Запуск со своими словами` (`width 960`), предзаполненная текущим глобальным конфигом (через `GET /search-settings`); содержит `SearchSettingsEditor` и `SearchPreview`, предупреждение, что слова действуют только на этот запуск. Кнопка «Запустить с этими словами» вызывает `POST /runs` с `search_config` (нормализованный снимок); глобальный словарь не меняется. Проверка `hasSearchRules` до отправки; ошибки backend показываются уведомлением.
 - При наличии `queued`/`running` — плашка «список обновляется автоматически каждые 4 секунды», `refetchInterval` 4 с; иначе автоопрос выключен.
 - `TasksTable`: ID, статус (бейдж), триггер, создана, длительность, прогресс (страниц/товаров/ошибок), «Открыть»; клик по строке открывает задачу; пагинация по 20, «Всего задач».
 - Состояния: `TableSkeleton`, `EmptyState`, `ErrorState` с повтором.
@@ -93,17 +95,31 @@
 - `ProductDrawer`: название, артикул, скоринг, ссылка на страницу источника (`target="_blank" rel="noopener noreferrer"`), источник, дата, описание (текстом, без `v-html`), контакты (`mailto:`/`tel:`), характеристики key/value, ключевые слова, служебные ID/задача/страница/URL.
 - **Скоринг:** backend возвращает взвешенные баллы (не проценты); UI показывает числа как `Скоринг, б.` / `Скоринг N б.` (`formatScore` без `%`).
 
-### 3.6. SourcesPage (`/sources`)
+### 3.6. SearchSettingsPage (`/search-settings`)
+
+Доступна только авторизованному администратору (общий ProtectedRoute).
+
+- Заголовок, бейдж «Активная версия: vN», кнопка «Обновить».
+- `SearchSettingsEditor` (редактируемая форма словаря):
+  - **Приоритетные фразы**: строки «фраза + вес» (добавить/удалить/изменить), подсказка про ×1.5 в названии; веса > 0;
+  - **Материал** и **Продукция**: AntD Select `mode="tags"` (слова по Enter/запятой);
+  - **Boost-термины**: textarea (по одному термину в строке), счётчик терминов; веса связки «материал + продукция» и одного boost-термина.
+- `SearchPreview` (предпросмотр, в т.ч. для несохранённых настроек): поля «Название», «Описание», «Характеристики» (строки `Ключ: значение` или JSON), кнопка «Проверить совпадение» → `POST /search-settings/preview`; показывает `Совпадение найдено`, скоринг в баллах, теги сработавших фраз/терминов/boost или «Совпадений нет».
+- Панель сохранения: поле комментария к версии, статус «Есть несохранённые изменения/Сохранено», «Отменить изменения», «Сохранить версию» (`PUT /search-settings`, нормализация конфига, проверка `hasSearchRules`). После сохранения обновляются активная версия, baseline и история.
+- **История версий** (`GET /search-settings/history`): строки версий — номер, комментарий, автор, дата, бейдж активной; действия «Посмотреть» (Drawer с JSON конфига) и «Восстановить» (`POST /search-settings/{version}/restore` с Popconfirm; для активной версии недоступно). Восстановление создаёт новую версию.
+- Состояния: `ContentSkeleton` при первой загрузке, `ErrorState` с повтором, скелетон истории, уведомления об ошибках/успехе.
+
+### 3.7. SourcesPage (`/sources`)
 
 - `SourcesTable`: сводные карточки «Всего источников», «Включено», «С авторизацией»; таблица (`GET /sources`): источник (`name` + `key`), базовый URL, режим (`Авто`/`HTTP`/`Браузер`), статус, лимиты (`max_pages`/`max_depth`/`delay_seconds`, nullable → `—`), Robots, Авторизация, «Подробнее».
 - Drawer источника: статус, режим, дата обновления, базовый URL, `start_urls`, параметры обхода, `product_link_patterns`, `include_patterns`/`exclude_patterns`, `selectors` JSON, `auth` JSON. Только чтение.
 - Состояния: `TableSkeleton`, `EmptyState`, `ErrorState`, кнопка «Обновить» в шапке.
 
-### 3.7. NotFoundPage
+### 3.8. NotFoundPage
 
 - `a-result status="404"`, кнопка возврата на `/tasks`.
 
-### 3.8. Лоадеры
+### 3.9. Лоадеры
 
 - `PageLoader` (`shared/ui`), `TableSkeleton`, `ContentSkeleton`, AntD `Skeleton`/`Spin`/`Progress`.
 - Скелетоны повторяют структуру контента; при обновлении — аккуратный Spin-оверлей; анимации учитывают `prefers-reduced-motion`, цвета — из темы.
@@ -127,6 +143,7 @@ src/
     TaskDetailPage/TaskDetailPage.vue
     ProductsPage/ProductsPage.vue
     SourcesPage/SourcesPage.vue
+    SearchSettingsPage/SearchSettingsPage.vue
     NotFoundPage/NotFoundPage.vue
   widgets/
     TasksTable/TasksTable.vue         # таблица задач + пагинация
@@ -135,6 +152,8 @@ src/
     ProductsExplorer/ProductsExplorer.vue  # фильтры+таблица+URL sync+экспорт+drawer
     ProductDrawer/ProductDrawer.vue   # карточка товара
     SourcesTable/SourcesTable.vue     # источники + drawer
+    SearchSettingsEditor/SearchSettingsEditor.vue # редактор словаря (фразы/материал/продукция/boost)
+    SearchPreview/SearchPreview.vue   # предпросмотр совпадений по примеру текста
   features/
     auth/authStore.ts         # login/logout, user, token в sessionStorage
     theme/themeStore.ts, ThemeToggle.vue
@@ -142,14 +161,16 @@ src/
   shared/
     api/
       client.ts               # axios instance, Bearer, ApiError, 401, событие pf:unauthorized
-      auth.ts, runs.ts, items.ts, sources.ts, exports.ts, types.ts, index.ts
+      auth.ts, runs.ts, items.ts, sources.ts, exports.ts,
+      searchSettings.ts, types.ts, index.ts
     ws/
       protocol.ts             # типы WS-сообщений backend
       runSocket.ts            # NativeRunSocket: reconnect/backoff, 4401/4404
       index.ts                # createRunSocket -> NativeRunSocket
     ui/                       # PageHeader, StatusBadge, ErrorState, EmptyState,
                               # PageLoader, TableSkeleton, ContentSkeleton
-    lib/                      # format.ts, format.spec.ts, download.ts
+    lib/                      # format.ts, format.spec.ts, download.ts,
+                              # searchConfig.ts (normalize/clone/hasRules)
     config/env.ts             # VITE_API_URL, VITE_WS_URL
   App.vue                     # ConfigProvider (ru_RU, тема)
   main.ts                     # Pinia, Router, Antd, VueQueryPlugin, обработчик pf:unauthorized
@@ -182,6 +203,15 @@ CORS backend разрешает `http://localhost:5173`; Vite dev-сервер �
 - `GET /runs/{id}/export?format=csv|xlsx` — экспорт задачи.
 - Blob-скачивание: `responseType: 'blob'`, имя файла из `Content-Disposition` (fallback `products.<ext>`/`run_<id>.<ext>`), object URL + клик.
 
+### Настройки поиска
+
+- `GET /search-settings` — активный словарь (`config`, `version`, `comment`, `created_by`, `created_at`, `is_active`).
+- `PUT /search-settings` — `{config, comment?}` → новая активная версия (валидация Pydantic; должны быть заданы фразы, либо материал+продукция, либо legacy terms).
+- `GET /search-settings/history?limit&offset` → `{items, total}`.
+- `POST /search-settings/{version}/restore` — создать новую версию из указанной.
+- `POST /search-settings/preview` — `{name, description, characteristics, config?}` → `{keywords, score, matched}` (если `config` не передан — активный словарь).
+- `POST /runs` принимает опциональный `search_config` — снимок словаря только для этого запуска; backend сохраняет его в `params` и воркер использует именно снимок.
+
 ### WebSocket
 
 - `ws://127.0.0.1:8000/ws/runs/{id}?token=<JWT>`.
@@ -206,7 +236,7 @@ CORS backend разрешает `http://localhost:5173`; Vite dev-сервер �
 - `strict: true`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `vue-tsc --noEmit`.
 - `no-explicit-any: error`; `unknown` + сужение; `import type`; без `@ts-ignore`; ESM-only.
 - `async/await`; ошибки типизируются через `ApiError`/`getErrorMessage`; promise-ошибки обрабатываются в mutation/query.
-- Vitest: `src/shared/lib/format.spec.ts` (форматирование дат/длительности/скоринга, `filenameFromDisposition`) — 6 тестов.
+- Vitest: `format.spec.ts` (форматирование дат/длительности/скоринга, `filenameFromDisposition`) и `searchConfig.spec.ts` (нормализация/валидация/клонирование словаря) — 9 тестов.
 - ESLint flat config + Prettier (`singleQuote`, `semi`, `trailingComma: all`, `printWidth: 100`).
 - Проверки: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` — проходят.
 - CI/e2e (Playwright) пока не подключены; всё проверяется локально.
@@ -239,7 +269,7 @@ VITE_WS_URL=ws://127.0.0.1:8000
 
 ## 10. Ограничения и дальнейшие шаги
 
-- Backend-поиск переориентирован на алюминиевую тематику СТД (приоритетные фразы «алюминиевая лента», «алюминиевая лента АД31» и др.); список `config/sources.yaml` пока содержит 4 стартовых источника (СИБУР, Neftegaz.RU, ChemPort.RU, Метапром) — требуется расширение/адаптация под алюминиевые сайты и селекторы.
+- Поиск переориентирован на алюминиевую тематику СТД (приоритетные фразы «алюминиевая лента», «алюминиевая лента АД31» и др.); словарь редактируется в разделе «Настройки поиска» (глобально, с историей версий) или задаётся индивидуально при запуске («Со своими словами»). Список `config/sources.yaml` пока содержит 4 стартовых источника (СИБУР, Neftegaz.RU, ChemPort.RU, Метапром) — требуется расширение/адаптация под алюминиевые сайты и селекторы.
 - Товар vs новость: HTML-фолбэк может сохранять новостные страницы как «товар»; нужны селекторы/адаптеры и правила классификации.
 - Не реализованы: RAG-карточки, Битрикс24, рассылка, планировщик, роли пользователей, CI/e2e.
 - Скоринг отображается в баллах (взвешенная сумма от backend), не в процентах.
