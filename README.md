@@ -64,7 +64,10 @@ Frontend обращается к API напрямую, без Vite-прокси.
 
 Архитектура — FSD-слои `app → pages → widgets → features → entities → shared`.
 
-Сейчас отдельный слой `entities` в коде не выделен: доменные модели и контракты API лежат в `shared/api`. При росте проекта (товары, задачи, источники, статусы) их можно вынести в `entities`.
+В `entities` вынесены доменные сущности и их переиспользуемый UI:
+- `entities/run` — статусы задач, подписи статусов/триггеров, `StatusBadge`;
+- `entities/product` — `ScoreBadge`, определение тона скоринга, отображаемое имя товара;
+- `entities/source` — подписи режимов источника, проверка наличия авторизации.
 
 ```
 src/
@@ -74,7 +77,7 @@ src/
   widgets/    # TasksTable, TaskProgress, LogConsole, ProductsExplorer, ProductDrawer,
               # SourcesTable, SearchSettingsEditor, SearchPreview
   features/   # auth, theme, task-monitor
-  entities/   # пока не выделен; модели и контракты — в shared/api
+  entities/   # run, product, source — модели и переиспользуемый UI сущностей
   shared/     # api (axios), ws, ui, lib, config
 ```
 

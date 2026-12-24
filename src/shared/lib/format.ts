@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 
-import type { LogLevel, RunStatus } from '@/shared/api/types';
+import type { LogLevel } from '@/shared/api/types';
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '—';
@@ -38,17 +38,6 @@ export function formatScore(score: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',');
 }
 
-export function statusLabel(status: RunStatus): string {
-  const labels: Record<RunStatus, string> = {
-    queued: 'В очереди',
-    running: 'Выполняется',
-    completed: 'Завершена',
-    failed: 'Ошибка',
-    cancelled: 'Отменена',
-  };
-  return labels[status];
-}
-
 export function logLevelLabel(level: LogLevel): string {
   const labels: Record<LogLevel, string> = {
     info: 'INFO',
@@ -56,13 +45,4 @@ export function logLevelLabel(level: LogLevel): string {
     error: 'ERROR',
   };
   return labels[level];
-}
-
-export function formatMode(mode: string): string {
-  const labels: Record<string, string> = {
-    auto: 'Авто',
-    http: 'HTTP',
-    browser: 'Браузер',
-  };
-  return labels[mode] ?? mode;
 }

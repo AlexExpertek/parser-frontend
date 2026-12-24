@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import {
   CalendarOutlined,
   ExportOutlined,
@@ -9,24 +8,17 @@ import {
   TagOutlined,
 } from '@ant-design/icons-vue';
 
+import { productDisplayName, ScoreBadge } from '@/entities/product';
 import type { ItemResponse } from '@/shared/api/types';
-import { formatDateTime, formatScore } from '@/shared/lib/format';
+import { formatDateTime } from '@/shared/lib/format';
 
-const props = defineProps<{
+defineProps<{
   open: boolean;
   item: ItemResponse | null;
   sourceName?: string;
 }>();
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
-
-const scoreClass = computed(() => {
-  const score = props.item?.score ?? 0;
-  if (score >= 20) return 'high';
-  if (score >= 12) return 'mid';
-  if (score >= 6) return 'low';
-  return 'base';
-});
 
 function prettyValue(value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
@@ -62,13 +54,13 @@ function close(): void {
               ✕
             </button>
           </div>
-          <h2 class="pf-product-drawer__name">{{ item.name ?? 'Без наименования' }}</h2>
+          <h2 class="pf-product-drawer__name">{{ productDisplayName(item) }}</h2>
           <div class="pf-product-drawer__hero-meta">
             <span class="pf-product-drawer__article pf-mono">
               <TagOutlined /> {{ item.article ?? 'Артикул не указан' }}
             </span>
-            <span class="pf-product-drawer__score" :class="`pf-product-drawer__score--${scoreClass}`">
-              Скоринг {{ formatScore(item.score) }} б.
+            <span class="pf-product-drawer__score-wrap">
+              Скоринг <ScoreBadge :score="item.score" unit />
             </span>
           </div>
           <a
@@ -245,28 +237,12 @@ function close(): void {
   color: var(--pf-text-2);
 }
 
-.pf-product-drawer__score {
-  padding: 3px 10px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 700;
-
-  &--high {
-    color: var(--pf-green);
-    background: var(--pf-green-bg);
-  }
-  &--mid {
-    color: var(--pf-blue);
-    background: var(--pf-blue-bg);
-  }
-  &--low {
-    color: var(--pf-amber);
-    background: var(--pf-amber-bg);
-  }
-  &--base {
-    color: var(--pf-gray);
-    background: var(--pf-gray-bg);
-  }
+.pf-product-drawer__score-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--pf-text-2);
 }
 
 .pf-product-drawer__link {

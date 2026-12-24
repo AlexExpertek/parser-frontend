@@ -3,9 +3,9 @@ import { computed } from 'vue';
 import { RightOutlined, WarningOutlined } from '@ant-design/icons-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 
-import type { RunResponse } from '@/shared/api/types';
+import { StatusBadge, runTriggerLabel } from '@/entities/run';
 import { formatDateTime, formatDuration, formatNumber } from '@/shared/lib/format';
-import StatusBadge from '@/shared/ui/StatusBadge.vue';
+import type { RunResponse } from '@/shared/api/types';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import TableSkeleton from '@/shared/ui/TableSkeleton.vue';
 
@@ -33,12 +33,6 @@ const columns: TableColumnsType<RunResponse> = [
 ];
 
 const showSkeleton = computed(() => props.loading && props.tasks.length === 0);
-
-function triggerLabel(trigger: string): string {
-  if (trigger === 'manual') return 'Ручной';
-  if (trigger === 'schedule') return 'Расписание';
-  return trigger;
-}
 
 function durationOf(task: RunResponse): string {
   if (!task.started_at) return '—';
@@ -80,7 +74,7 @@ function onPageChange(page: number): void {
               <StatusBadge :status="record.status" />
             </template>
             <template v-else-if="column.key === 'trigger'">
-              <span class="pf-tasks-table__trigger">{{ triggerLabel(record.trigger) }}</span>
+              <span class="pf-tasks-table__trigger">{{ runTriggerLabel(record.trigger) }}</span>
             </template>
             <template v-else-if="column.key === 'created_at'">
               <span class="pf-tasks-table__date">{{ formatDateTime(record.created_at) }}</span>

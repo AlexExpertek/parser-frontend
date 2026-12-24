@@ -12,9 +12,10 @@ import {
   ThunderboltOutlined,
 } from '@ant-design/icons-vue';
 
+import { hasSourceAuth, sourceModeLabel } from '@/entities/source';
 import { fetchSources, getErrorMessage } from '@/shared/api';
 import type { SourceResponse } from '@/shared/api/types';
-import { formatDateTime, formatMode } from '@/shared/lib/format';
+import { formatDateTime } from '@/shared/lib/format';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import TableSkeleton from '@/shared/ui/TableSkeleton.vue';
@@ -29,7 +30,7 @@ const sources = computed(() => query.data.value ?? []);
 const initialLoading = computed(() => query.isPending.value && sources.value.length === 0);
 const enabledCount = computed(() => sources.value.filter((source) => source.enabled).length);
 const authCount = computed(
-  () => sources.value.filter((source) => Object.keys(source.auth).length > 0).length,
+  () => sources.value.filter((source) => hasSourceAuth(source)).length,
 );
 
 const columns: TableColumnsType<SourceResponse> = [
@@ -56,10 +57,6 @@ function customRow(record: SourceResponse) {
     onClick: () => openSource(record),
     class: 'pf-row-clickable',
   };
-}
-
-function hasAuth(source: SourceResponse): boolean {
-  return Object.keys(source.auth).length > 0;
 }
 
 function prettyJson(value: unknown): string {
@@ -147,7 +144,7 @@ defineExpose({ refresh });
             </template>
             <template v-else-if="column.key === 'mode'">
               <span class="pf-sources__mode">
-                <ThunderboltOutlined /> {{ formatMode(record.mode) }}
+                <ThunderboltOutlined /> {{ sourceModeLabel(record.mode) }}
               </span>
             </template>
             <template v-else-if="column.key === 'enabled'">
@@ -167,8 +164,8 @@ defineExpose({ refresh });
               <span class="pf-sources__robots">{{ record.obey_robots ? 'Да' : 'Нет' }}</span>
             </template>
             <template v-else-if="column.key === 'auth'">
-              <span class="pf-sources__auth" :class="{ 'pf-sources__auth--on': hasAuth(record) }">
-                {{ hasAuth(record) ? 'Настроена' : 'Нет' }}
+              <span class="pf-sources__auth" :class="{ 'pf-sources__auth--on': hasSourceAuth(record) }">
+                {{ hasSourceAuth(record) ? 'Настроена' : 'Нет' }}
               </span>
             </template>
             <template v-else-if="column.key === 'action'">
@@ -195,7 +192,7 @@ defineExpose({ refresh });
             <CloseCircleOutlined v-else />
             {{ selected.enabled ? 'Включён' : 'Выключен' }}
           </span>
-          <span class="pf-sources__mode"><ThunderboltOutlined /> {{ formatMode(selected.mode) }}</span>
+          <span class="pf-sources__mode"><ThunderboltOutlined /> {{ sourceModeLabel(selected.mode) }}</span>
           <span class="pf-muted">Обновлён {{ formatDateTime(selected.updated_at) }}</span>
         </div>
 

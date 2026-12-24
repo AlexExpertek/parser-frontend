@@ -12,12 +12,14 @@ import {
   ShoppingOutlined,
 } from '@ant-design/icons-vue';
 
+import { runStatusLabel } from '@/entities/run';
+import { productDisplayName, ScoreBadge } from '@/entities/product';
 import type { ExportFormat, ItemResponse } from '@/shared/api/types';
 import { downloadProductsExport, getErrorMessage } from '@/shared/api';
 import { fetchItems } from '@/shared/api/items';
 import { fetchRunItems, fetchRuns } from '@/shared/api/runs';
 import { fetchSources } from '@/shared/api/sources';
-import { formatDateTime, formatScore, statusLabel } from '@/shared/lib/format';
+import { formatDateTime } from '@/shared/lib/format';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import TableSkeleton from '@/shared/ui/TableSkeleton.vue';
@@ -227,7 +229,7 @@ const sourceOptions = computed(() =>
 const taskOptions = computed(() =>
   (runsQuery.data.value?.items ?? []).map((run) => ({
     value: run.id,
-    label: `#${run.id} · ${statusLabel(run.status)}`,
+    label: `#${run.id} · ${runStatusLabel(run.status)}`,
   })),
 );
 
@@ -284,13 +286,6 @@ function openItem(item: ItemResponse): void {
 
 function sourceName(sourceId: number): string {
   return sourceNameMap.value.get(sourceId) ?? `Источник #${sourceId}`;
-}
-
-function scoreClass(score: number): string {
-  if (score >= 20) return 'high';
-  if (score >= 12) return 'mid';
-  if (score >= 6) return 'low';
-  return 'base';
 }
 
 function customRow(record: ItemResponse) {
@@ -401,7 +396,7 @@ function onPageChange(nextPage: number): void {
               <div class="pf-explorer__product">
                 <span class="pf-explorer__product-icon"><ShoppingOutlined /></span>
                 <div class="pf-explorer__product-text">
-                  <span class="pf-explorer__product-name">{{ record.name ?? 'Без наименования' }}</span>
+                  <span class="pf-explorer__product-name">{{ productDisplayName(record) }}</span>
                   <span class="pf-explorer__product-id pf-mono">ID {{ record.id }} · задача #{{ record.run_id }}</span>
                 </div>
               </div>
@@ -438,9 +433,7 @@ function onPageChange(nextPage: number): void {
               </div>
             </template>
             <template v-else-if="column.key === 'score'">
-              <span class="pf-explorer__score" :class="`pf-explorer__score--${scoreClass(record.score)}`">
-                {{ formatScore(record.score) }}
-              </span>
+              <ScoreBadge :score="record.score" />
             </template>
             <template v-else-if="column.key === 'created_at'">
               <span class="pf-explorer__date">{{ formatDateTime(record.created_at) }}</span>
@@ -606,35 +599,6 @@ function onPageChange(nextPage: number): void {
   font-size: 11px;
   font-weight: 600;
   color: var(--pf-text-3);
-}
-
-.pf-explorer__score {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 54px;
-  padding: 4px 9px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-
-  &--high {
-    color: var(--pf-green);
-    background: var(--pf-green-bg);
-  }
-  &--mid {
-    color: var(--pf-blue);
-    background: var(--pf-blue-bg);
-  }
-  &--low {
-    color: var(--pf-amber);
-    background: var(--pf-amber-bg);
-  }
-  &--base {
-    color: var(--pf-gray);
-    background: var(--pf-gray-bg);
-  }
 }
 
 .pf-explorer__date {

@@ -9,7 +9,7 @@ import {
 } from '@ant-design/icons-vue';
 
 import type { RunStatus } from '@/shared/api/types';
-import { statusLabel } from '@/shared/lib/format';
+import { runStatusLabel } from '../model';
 
 const props = defineProps<{ status: RunStatus }>();
 
@@ -22,7 +22,7 @@ const iconMap = {
 } as const;
 
 const icon = computed(() => iconMap[props.status]);
-const label = computed(() => statusLabel(props.status));
+const label = computed(() => runStatusLabel(props.status));
 </script>
 
 <template>

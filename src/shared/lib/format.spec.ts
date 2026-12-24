@@ -5,7 +5,6 @@ import {
   formatDuration,
   formatScore,
   logLevelLabel,
-  statusLabel,
 } from '@/shared/lib/format';
 
 describe('format helpers', () => {
@@ -22,8 +21,6 @@ describe('format helpers', () => {
   });
 
   it('returns readable labels and score', () => {
-    expect(statusLabel('running')).toBe('Выполняется');
-    expect(statusLabel('cancelled')).toBe('Отменена');
     expect(logLevelLabel('warning')).toBe('WARN');
     expect(formatScore(74.6)).toBe('74,6');
     expect(formatScore(21)).toBe('21');

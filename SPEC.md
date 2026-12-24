@@ -128,7 +128,7 @@
 
 ## 4. Архитектура
 
-FSD-слои: `app → pages → widgets → features → shared`. Слой импортирует только слои ниже;
+FSD-слои: `app → pages → widgets → features → entities → shared`. Слой импортирует только слои ниже;
 `shared` не импортирует верхние слои; циклические импорты запрещены.
 
 ```
@@ -158,6 +158,10 @@ src/
     auth/authStore.ts         # login/logout, user, token в sessionStorage
     theme/themeStore.ts, ThemeToggle.vue
     task-monitor/useTaskMonitor.ts    # WebSocket-подписка, snapshot, события, инвалидация
+  entities/
+    run/                      # model (статусы/триггеры, model.spec.ts), ui/StatusBadge.vue
+    product/                  # model (тон скоринга, имя товара), ui/ScoreBadge.vue
+    source/                   # model (режим источника, наличие авторизации)
   shared/
     api/
       client.ts               # axios instance, Bearer, ApiError, 401, событие pf:unauthorized
@@ -167,7 +171,7 @@ src/
       protocol.ts             # типы WS-сообщений backend
       runSocket.ts            # NativeRunSocket: reconnect/backoff, 4401/4404
       index.ts                # createRunSocket -> NativeRunSocket
-    ui/                       # PageHeader, StatusBadge, ErrorState, EmptyState,
+    ui/                       # PageHeader, ErrorState, EmptyState,
                               # PageLoader, TableSkeleton, ContentSkeleton
     lib/                      # format.ts, format.spec.ts, download.ts,
                               # searchConfig.ts (normalize/clone/hasRules)
