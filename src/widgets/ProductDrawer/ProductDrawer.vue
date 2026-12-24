@@ -22,9 +22,9 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>();
 
 const scoreClass = computed(() => {
   const score = props.item?.score ?? 0;
-  if (score >= 80) return 'high';
-  if (score >= 65) return 'mid';
-  if (score >= 50) return 'low';
+  if (score >= 20) return 'high';
+  if (score >= 12) return 'mid';
+  if (score >= 6) return 'low';
   return 'base';
 });
 
@@ -68,7 +68,7 @@ function close(): void {
               <TagOutlined /> {{ item.article ?? 'Артикул не указан' }}
             </span>
             <span class="pf-product-drawer__score" :class="`pf-product-drawer__score--${scoreClass}`">
-              Скоринг {{ formatScore(item.score) }}
+              Скоринг {{ formatScore(item.score) }} б.
             </span>
           </div>
           <a

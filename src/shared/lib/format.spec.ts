@@ -25,7 +25,8 @@ describe('format helpers', () => {
     expect(statusLabel('running')).toBe('Выполняется');
     expect(statusLabel('cancelled')).toBe('Отменена');
     expect(logLevelLabel('warning')).toBe('WARN');
-    expect(formatScore(74.6)).toBe('75%');
+    expect(formatScore(74.6)).toBe('74,6');
+    expect(formatScore(21)).toBe('21');
   });
 });
 

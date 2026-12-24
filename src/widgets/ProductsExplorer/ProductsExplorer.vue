@@ -270,7 +270,7 @@ const columns: TableColumnsType<ItemResponse> = [
   { title: 'Контакты', key: 'contacts', width: 160 },
   { title: 'Источник', key: 'source', width: 105 },
   { title: 'Ключевые слова', key: 'keywords', width: 160 },
-  { title: 'Скоринг', key: 'score', width: 90, align: 'center' },
+  { title: 'Скоринг, б.', key: 'score', width: 100, align: 'center' },
   { title: 'Дата', key: 'created_at', width: 130 },
 ];
 
@@ -287,9 +287,9 @@ function sourceName(sourceId: number): string {
 }
 
 function scoreClass(score: number): string {
-  if (score >= 80) return 'high';
-  if (score >= 65) return 'mid';
-  if (score >= 50) return 'low';
+  if (score >= 20) return 'high';
+  if (score >= 12) return 'mid';
+  if (score >= 6) return 'low';
   return 'base';
 }
 

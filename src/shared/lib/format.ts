@@ -34,7 +34,8 @@ export function formatNumber(value: number | null | undefined): string {
 }
 
 export function formatScore(score: number): string {
-  return `${Math.round(score)}%`;
+  const rounded = Math.round(score * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',');
 }
 
 export function statusLabel(status: RunStatus): string {
