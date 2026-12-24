@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RightOutlined, WarningOutlined } from '@ant-design/icons-vue';
+import { WarningOutlined } from '@ant-design/icons-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 
 import { StatusBadge, runTriggerLabel } from '@/entities/run';
@@ -29,7 +29,6 @@ const columns: TableColumnsType<RunResponse> = [
   { title: 'Создана', key: 'created_at', width: 170 },
   { title: 'Длительность', key: 'duration', width: 130 },
   { title: 'Прогресс', key: 'progress', width: 260 },
-  { title: '', key: 'action', width: 100, align: 'right' },
 ];
 
 const showSkeleton = computed(() => props.loading && props.tasks.length === 0);
@@ -64,7 +63,7 @@ function onPageChange(page: number): void {
           :pagination="false"
           :custom-row="customRow"
           row-key="id"
-          :scroll="{ x: 1020 }"
+          :scroll="{ x: 920 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'id'">
@@ -98,11 +97,6 @@ function onPageChange(page: number): void {
                   <b>{{ formatNumber(record.errors_count) }}</b> ош.
                 </span>
               </div>
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <span class="pf-tasks-table__open">
-                Открыть <RightOutlined />
-              </span>
             </template>
           </template>
         </a-table>
@@ -180,21 +174,6 @@ function onPageChange(page: number): void {
   &--error {
     color: var(--pf-red);
   }
-}
-
-.pf-tasks-table__open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--pf-primary);
-  white-space: nowrap;
-  transition: gap 0.2s ease;
-}
-
-.pf-row-clickable:hover .pf-tasks-table__open {
-  gap: 9px;
 }
 
 .pf-tasks-table__footer {
