@@ -210,6 +210,26 @@ export const PopconfirmStub = defineComponent({
   },
 });
 
+export const CheckboxStub = defineComponent({
+  name: 'ACheckbox',
+  inheritAttrs: false,
+  props: { checked: Boolean, disabled: Boolean },
+  emits: ['update:checked'],
+  setup(props, { emit, slots, attrs }) {
+    return () =>
+      h('label', { ...attrs, class: 'checkbox-stub' }, [
+        h('input', {
+          type: 'checkbox',
+          checked: props.checked,
+          disabled: props.disabled,
+          onChange: (event: Event) =>
+            emit('update:checked', (event.target as HTMLInputElement).checked),
+        }),
+        slots.default?.(),
+      ]);
+  },
+});
+
 export const SpinStub = defineComponent({
   name: 'ASpin',
   props: { spinning: Boolean },

@@ -6,6 +6,7 @@ import { message } from 'ant-design-vue';
 import {
   PlayCircleOutlined,
   ReloadOutlined,
+  SearchOutlined,
   SettingOutlined,
   SyncOutlined,
 } from '@ant-design/icons-vue';
@@ -127,6 +128,77 @@ function startOverride(): void {
   overrideMutation.mutate(normalized);
 }
 
+// --- Поиск компаний через Checko (задача company_search) ---
+
+const DEFAULT_OKVED_CODES = [
+  '23.20',
+  '23.20.10',
+  '23.20.20',
+  '23.20.30',
+  '23.20.90',
+].join('\n');
+
+const companyOpen = ref(false);
+const companyOkved = ref(DEFAULT_OKVED_CODES);
+const companyRegion = ref('');
+const companyActiveOnly = ref(true);
+
+function openCompanyModal(): void {
+  companyOkved.value = DEFAULT_OKVED_CODES;
+  companyRegion.value = '';
+  companyActiveOnly.value = true;
+  companyOpen.value = true;
+}
+
+function parseCodes(value: string): string[] {
+  return value
+    .split(/[\r\n,;]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+const companyMutation = useMutation({
+  mutationFn: (payload: { okved: string[]; region: string | null; activeOnly: boolean }) =>
+    createRun({
+      kind: 'company_search',
+      company_search: {
+        providers: ['checko'],
+        okved_codes: payload.okved,
+        region: payload.region,
+        active_only: payload.activeOnly,
+      },
+    }),
+  onSuccess: async (run) => {
+    companyOpen.value = false;
+    message.success(`Задача #${run.id} создана — ищем компании в Checko`);
+    await queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    await router.push({ name: 'task-detail', params: { id: run.id } });
+  },
+  onError: (error) => {
+    message.error(getErrorMessage(error));
+  },
+});
+
+const companyLaunching = computed(() => companyMutation.isPending.value);
+
+function startCompanySearch(): void {
+  const codes = parseCodes(companyOkved.value);
+  if (codes.length === 0) {
+    message.warning('Укажите хотя бы один код ОКВЭД');
+    return;
+  }
+  const region = companyRegion.value.trim();
+  if (region && !/^\d{2}$/.test(region)) {
+    message.warning('Код региона должен состоять из двух цифр');
+    return;
+  }
+  companyMutation.mutate({
+    okved: codes,
+    region: region || null,
+    activeOnly: companyActiveOnly.value,
+  });
+}
+
 function openTask(id: number): void {
   void router.push({ name: 'task-detail', params: { id } });
 }
@@ -147,6 +219,10 @@ function onPageChange(nextPage: number): void {
         <a-button :loading="loading" @click="tasksQuery.refetch()">
           <template #icon><ReloadOutlined /></template>
           Обновить
+        </a-button>
+        <a-button size="large" @click="openCompanyModal">
+          <template #icon><SearchOutlined /></template>
+          Найти компании
         </a-button>
         <a-button size="large" @click="openOverrideModal">
           <template #icon><SettingOutlined /></template>
@@ -231,6 +307,71 @@ function onPageChange(nextPage: number): void {
         </div>
       </div>
     </a-modal>
+
+    <a-modal
+      v-model:open="companyOpen"
+      title="Найти компании"
+      :width="640"
+      :destroy-on-close="true"
+      :footer="null"
+    >
+      <div class="pf-company-search">
+        <a-alert
+          type="info"
+          show-icon
+          message="Поиск идёт через Checko API по кодам ОКВЭД. Бесплатный лимит — 100 запросов в сутки; один запуск тратит по одному запросу на каждый код ОКВЭД."
+        />
+
+        <label class="pf-company-search__field">
+          <span>Коды ОКВЭД-2 <b>*</b></span>
+          <a-textarea
+            v-model:value="companyOkved"
+            :rows="6"
+            :disabled="companyLaunching"
+            placeholder="По одному коду на строку"
+          />
+          <small>Поиск учитывает основные и дополнительные коды ОКВЭД.</small>
+        </label>
+
+        <div class="pf-company-search__grid">
+          <label class="pf-company-search__field">
+            <span>Код региона</span>
+            <a-input
+              v-model:value="companyRegion"
+              :maxlength="2"
+              :disabled="companyLaunching"
+              placeholder="Необязательно, 2 цифры"
+            />
+          </label>
+          <div class="pf-company-search__active">
+            <a-checkbox v-model:checked="companyActiveOnly" :disabled="companyLaunching">
+              Только действующие компании
+            </a-checkbox>
+          </div>
+        </div>
+
+        <div class="pf-company-search__provider">
+          <span>Провайдер:</span>
+          <a-tag color="blue">Checko API</a-tag>
+          <span class="pf-muted">ProductCenter и Производитель.рф добавим позже</span>
+        </div>
+
+        <div class="pf-company-search__footer">
+          <a-button :disabled="companyLaunching" @click="companyOpen = false">
+            Отмена
+          </a-button>
+          <a-button
+            type="primary"
+            :loading="companyLaunching"
+            :disabled="companyLaunching"
+            @click="startCompanySearch"
+          >
+            <template #icon><SearchOutlined /></template>
+            Запустить поиск
+          </a-button>
+        </div>
+      </div>
+    </a-modal>
   </div>
 </template>
 
@@ -272,6 +413,63 @@ function onPageChange(nextPage: number): void {
 }
 
 .pf-run-override__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pf-border);
+}
+
+.pf-company-search {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pf-company-search__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  > span {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--pf-text-2);
+  }
+
+  b {
+    color: var(--pf-red);
+  }
+
+  small {
+    font-size: 11.5px;
+    color: var(--pf-text-3);
+  }
+}
+
+.pf-company-search__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+
+.pf-company-search__active {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.pf-company-search__provider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--pf-text-2);
+}
+
+.pf-company-search__footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;

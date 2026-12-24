@@ -26,6 +26,7 @@ import ErrorState from '@/shared/ui/ErrorState.vue';
 import { StatusBadge } from '@/entities/run';
 import PageHeader from '@/shared/ui/PageHeader.vue';
 import LogConsole from '@/widgets/LogConsole/LogConsole.vue';
+import CompaniesExplorer from '@/widgets/CompaniesExplorer/CompaniesExplorer.vue';
 import ProductsExplorer from '@/widgets/ProductsExplorer/ProductsExplorer.vue';
 import TaskProgress from '@/widgets/TaskProgress/TaskProgress.vue';
 
@@ -86,6 +87,7 @@ watch(
 );
 
 const run = computed(() => liveRun.value ?? runQuery.data.value ?? null);
+const isCompanySearch = computed(() => run.value?.kind === 'company_search');
 const isActive = computed(() => run.value?.status === 'running' || run.value?.status === 'queued');
 const canCancel = computed(() => Boolean(isActive.value && run.value && !run.value.cancel_requested));
 const isInitialLoading = computed(() => !run.value && runQuery.isPending.value);
@@ -175,7 +177,7 @@ function refreshAll(): void {
 
     <template v-else-if="run">
       <PageHeader
-        eyebrow="Задача парсинга"
+        :eyebrow="isCompanySearch ? 'Поиск компаний' : 'Задача парсинга'"
         :title="`Задача #${run.id}`"
         :subtitle="`Создана ${new Date(run.created_at).toLocaleString('ru-RU')}`"
       >
@@ -201,6 +203,7 @@ function refreshAll(): void {
             </a-button>
           </a-popconfirm>
           <a-button
+            v-if="!isCompanySearch"
             :loading="exporting === 'csv'"
             :disabled="run.status === 'queued'"
             @click="exportTask('csv')"
@@ -209,6 +212,7 @@ function refreshAll(): void {
             Экспорт CSV
           </a-button>
           <a-button
+            v-if="!isCompanySearch"
             :loading="exporting === 'xlsx'"
             :disabled="run.status === 'queued'"
             @click="exportTask('xlsx')"
@@ -242,7 +246,7 @@ function refreshAll(): void {
             </template>
             <LogConsole :logs="logs" :connection-status="connectionStatus" />
           </a-tab-pane>
-          <a-tab-pane key="products">
+          <a-tab-pane v-if="!isCompanySearch" key="products">
             <template #tab>
               Товары задачи
               <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
@@ -252,6 +256,13 @@ function refreshAll(): void {
               :show-run-filter="false"
               :show-export="false"
             />
+          </a-tab-pane>
+          <a-tab-pane v-if="isCompanySearch" key="companies">
+            <template #tab>
+              Компании
+              <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
+            </template>
+            <CompaniesExplorer :run-id="taskId" />
           </a-tab-pane>
         </a-tabs>
       </div>

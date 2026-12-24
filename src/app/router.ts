@@ -22,6 +22,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Задачи' },
       },
       {
+        path: 'companies',
+        name: 'companies',
+        component: () => import('@/pages/CompaniesPage/CompaniesPage.vue'),
+        meta: { title: 'Компании' },
+      },
+      {
         path: 'tasks/:id',
         name: 'task-detail',
         component: () => import('@/pages/TaskDetailPage/TaskDetailPage.vue'),

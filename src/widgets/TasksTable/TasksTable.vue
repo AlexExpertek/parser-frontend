@@ -24,6 +24,7 @@ const emit = defineEmits<{
 
 const columns: TableColumnsType<RunResponse> = [
   { title: 'ID', key: 'id', width: 84 },
+  { title: 'Тип', key: 'kind', width: 150 },
   { title: 'Статус', key: 'status', width: 150 },
   { title: 'Запуск', key: 'trigger', width: 120 },
   { title: 'Создана', key: 'created_at', width: 170 },
@@ -63,11 +64,19 @@ function onPageChange(page: number): void {
           :pagination="false"
           :custom-row="customRow"
           row-key="id"
-          :scroll="{ x: 920 }"
+          :scroll="{ x: 1070 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'id'">
               <span class="pf-tasks-table__id pf-mono">#{{ record.id }}</span>
+            </template>
+            <template v-else-if="column.key === 'kind'">
+              <span
+                class="pf-tasks-table__kind"
+                :class="{ 'pf-tasks-table__kind--company': record.kind === 'company_search' }"
+              >
+                {{ record.kind === 'company_search' ? 'Компании' : 'Обход' }}
+              </span>
             </template>
             <template v-else-if="column.key === 'status'">
               <StatusBadge :status="record.status" />
@@ -83,12 +92,22 @@ function onPageChange(page: number): void {
             </template>
             <template v-else-if="column.key === 'progress'">
               <div class="pf-tasks-table__stats">
-                <span class="pf-tasks-table__stat">
-                  <b>{{ formatNumber(record.pages_processed) }}</b> стр.
-                </span>
-                <span class="pf-tasks-table__stat">
-                  <b>{{ formatNumber(record.items_found) }}</b> тов.
-                </span>
+                <template v-if="record.kind === 'company_search'">
+                  <span class="pf-tasks-table__stat">
+                    <b>{{ formatNumber(record.pages_processed) }}</b> запр.
+                  </span>
+                  <span class="pf-tasks-table__stat">
+                    <b>{{ formatNumber(record.items_found) }}</b> комп.
+                  </span>
+                </template>
+                <template v-else>
+                  <span class="pf-tasks-table__stat">
+                    <b>{{ formatNumber(record.pages_processed) }}</b> стр.
+                  </span>
+                  <span class="pf-tasks-table__stat">
+                    <b>{{ formatNumber(record.items_found) }}</b> тов.
+                  </span>
+                </template>
                 <span
                   class="pf-tasks-table__stat"
                   :class="{ 'pf-tasks-table__stat--error': record.errors_count > 0 }"
@@ -134,6 +153,25 @@ function onPageChange(page: number): void {
 .pf-tasks-table__id {
   font-weight: 700;
   color: var(--pf-primary);
+}
+
+.pf-tasks-table__kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--pf-text-2);
+  background: var(--pf-surface-2);
+  border: 1px solid var(--pf-border);
+  white-space: nowrap;
+
+  &--company {
+    color: var(--pf-purple);
+    background: var(--pf-purple-bg);
+    border-color: transparent;
+  }
 }
 
 .pf-tasks-table__trigger {

@@ -7,6 +7,7 @@ import TasksTable from './TasksTable.vue';
 
 const task: RunResponse = {
   id: 41,
+  kind: 'crawl',
   status: 'completed',
   trigger: 'manual',
   cancel_requested: false,

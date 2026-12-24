@@ -6,6 +6,15 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 
 export type ExportFormat = 'csv' | 'xlsx';
 
+export type RunKind = 'crawl' | 'company_search';
+
+export interface CompanySearchRequest {
+  providers: ['checko'];
+  okved_codes: string[];
+  region?: string | null;
+  active_only?: boolean;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -23,6 +32,7 @@ export interface TokenResponse {
 
 export interface RunResponse {
   id: number;
+  kind: RunKind;
   status: RunStatus;
   trigger: string;
   cancel_requested: boolean;
@@ -39,6 +49,8 @@ export interface RunResponse {
 export interface RunCreateRequest {
   source_keys?: string[];
   search_config?: SearchConfig;
+  kind?: RunKind;
+  company_search?: CompanySearchRequest;
 }
 
 export interface RunLogResponse {
@@ -110,6 +122,42 @@ export interface SourceResponse {
   enabled: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface CompanyOrigin {
+  provider: string;
+  external_id?: string | null;
+  url?: string | null;
+}
+
+export interface CompanyResponse {
+  id: number;
+  inn: string | null;
+  ogrn: string | null;
+  name: string;
+  full_name: string | null;
+  status: string | null;
+  okved_main: string | null;
+  okved_codes: string[];
+  region: string | null;
+  region_code: string | null;
+  city: string | null;
+  address: string | null;
+  website: string | null;
+  website_domain: string | null;
+  emails: string[];
+  phones: string[];
+  origins: CompanyOrigin[];
+  source_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompanyListResponse {
+  items: CompanyResponse[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface PaginatedResponse<T> {

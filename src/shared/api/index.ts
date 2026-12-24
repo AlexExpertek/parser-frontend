@@ -4,5 +4,6 @@ export * from './auth';
 export * from './runs';
 export * from './items';
 export * from './sources';
+export * from './companies';
 export * from './exports';
 export * from './searchSettings';
