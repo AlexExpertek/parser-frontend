@@ -11,7 +11,7 @@ const router = useRouter();
       <template #extra>
         <a-button type="primary" @click="router.push('/tasks')">
           <template #icon><ArrowLeftOutlined /></template>
-          К задачам
+          На главную
         </a-button>
       </template>
     </a-result>
