@@ -108,7 +108,6 @@ function logout(): void {
           <span class="pf-sidebar__hint-dot" />
           Демо-режим · моковые данные
         </div>
-        <div class="pf-sidebar__version">Parser Frontend · v0.1.0</div>
       </div>
     </aside>
 
@@ -288,12 +287,6 @@ function logout(): void {
   border-radius: 50%;
   background: #34d399;
   animation: pfPulse 1.8s ease-in-out infinite;
-}
-
-.pf-sidebar__version {
-  font-size: 11px;
-  color: var(--pf-sidebar-muted);
-  padding-left: 2px;
 }
 
 .pf-layout__main {
