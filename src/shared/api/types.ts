@@ -68,6 +68,29 @@ export interface ItemResponse {
   created_at: string;
 }
 
+export type SourceMode = 'auto' | 'http' | 'browser';
+
+export interface SourcePayload {
+  key: string;
+  name: string;
+  base_url: string;
+  start_urls: string[];
+  mode: SourceMode;
+  max_pages: number | null;
+  max_depth: number | null;
+  delay_seconds: number | null;
+  obey_robots: boolean;
+  include_patterns: string[];
+  exclude_patterns: string[];
+  product_link_patterns: string[];
+  selectors: Record<string, unknown>;
+  auth: Record<string, unknown>;
+  enabled: boolean;
+}
+
+export type SourceCreateRequest = SourcePayload;
+export type SourceUpdateRequest = SourcePayload;
+
 export interface SourceResponse {
   id: number;
   key: string;

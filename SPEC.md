@@ -42,7 +42,7 @@
 | `/tasks` | TasksPage | защищённая | Список задач парсинга, статусы, запуск парсера, пагинация |
 | `/tasks/:id` | TaskDetailPage | защищённая | Карточка задачи: статус/прогресс/этап, live-логи по WS, отмена, товары задачи, экспорт CSV/XLSX |
 | `/products` | ProductsPage | защищённая | Все товары: фильтры `run_id`, `source_id`, поиск `q`, серверная пагинация, drawer товара, экспорт CSV/XLSX |
-| `/sources` | SourcesPage | защищённая | Источники и их параметры (read-only) |
+| `/sources` | SourcesPage | защищённая | Источники: список, добавление, редактирование, удаление, параметры |
 | `/search-settings` | SearchSettingsPage | защищённая (админ) | Глобальный словарь поиска: фразы/веса, материал, продукция, boost-термины, предпросмотр, история версий |
 | `*` | NotFoundPage | публичная | 404 со ссылкой на `/tasks` |
 
@@ -111,9 +111,11 @@
 
 ### 3.7. SourcesPage (`/sources`)
 
-- `SourcesTable`: сводные карточки «Всего источников», «Включено», «С авторизацией»; таблица (`GET /sources`): источник (`name` + `key`), базовый URL, режим (`Авто`/`HTTP`/`Браузер`), статус, лимиты (`max_pages`/`max_depth`/`delay_seconds`, nullable → `—`), Robots, Авторизация, «Подробнее».
-- Drawer источника: статус, режим, дата обновления, базовый URL, `start_urls`, параметры обхода, `product_link_patterns`, `include_patterns`/`exclude_patterns`, `selectors` JSON, `auth` JSON. Только чтение.
-- Состояния: `TableSkeleton`, `EmptyState`, `ErrorState`, кнопка «Обновить» в шапке.
+- `SourcesTable`: сводные карточки «Всего источников», «Включено», «С авторизацией»; кнопка «Обновить» и «Добавить источник» в шапке `SourcesPage`; таблица (`GET /sources`): источник (`name` + `key`), базовый URL, режим (`Авто`/`HTTP`/`Браузер`), статус, лимиты (`max_pages`/`max_depth`/`delay_seconds`, nullable → `—`), Robots, Авторизация, «Подробнее». Клик по строке открывает Drawer.
+- Drawer источника: кнопки «Редактировать» и «Удалить» (Popconfirm), статус, режим, ключ, дата обновления, базовый URL, `start_urls`, параметры обхода, `product_link_patterns`, `include_patterns`/`exclude_patterns`, `selectors` JSON, `auth` JSON.
+- `SourceFormModal` (создание/редактирование): `key`, `name`, `base_url`, `start_urls` (по одному в строке), `mode`, `max_pages`, `max_depth`, `delay_seconds`, `obey_robots`, `enabled`, `include_patterns`, `exclude_patterns`, `product_link_patterns` (по одному в строке), `selectors` и `auth` (JSON-объекты). Клиентская валидация ключа/URL/JSON; `POST /sources` или `PUT /sources/{id}`; после успеха инвалидация `['sources']`, сообщение и обновление Drawer/таблицы.
+- Удаление: `DELETE /sources/{id}`; если у источника уже есть страницы или найденные товары, backend отвечает 409 — показывается сообщение с предложением отключить источник; иначе список и счётчики обновляются.
+- Состояния: `TableSkeleton`, `EmptyState` с подсказкой добавить источник, `ErrorState`, кнопка «Обновить».
 
 ### 3.8. NotFoundPage
 
@@ -151,7 +153,8 @@ src/
     LogConsole/LogConsole.vue         # live-логи
     ProductsExplorer/ProductsExplorer.vue  # фильтры+таблица+URL sync+экспорт+drawer
     ProductDrawer/ProductDrawer.vue   # карточка товара
-    SourcesTable/SourcesTable.vue     # источники + drawer
+    SourcesTable/SourcesTable.vue     # источники + drawer + удаление
+    SourceFormModal/SourceFormModal.vue # модалка добавления/редактирования источника
     SearchSettingsEditor/SearchSettingsEditor.vue # редактор словаря (фразы/материал/продукция/boost)
     SearchPreview/SearchPreview.vue   # предпросмотр совпадений по примеру текста
   features/
@@ -174,6 +177,7 @@ src/
     ui/                       # PageHeader, ErrorState, EmptyState,
                               # PageLoader, TableSkeleton, ContentSkeleton
     lib/                      # format.ts, format.spec.ts, download.ts,
+                              # sourceForm.ts, sourceForm.spec.ts,
                               # searchConfig.ts (normalize/clone/hasRules)
     config/env.ts             # VITE_API_URL, VITE_WS_URL
   App.vue                     # ConfigProvider (ru_RU, тема)
@@ -273,7 +277,7 @@ VITE_WS_URL=ws://127.0.0.1:8000
 
 ## 10. Ограничения и дальнейшие шаги
 
-- Поиск переориентирован на алюминиевую тематику СТД (приоритетные фразы «алюминиевая лента», «алюминиевая лента АД31» и др.); словарь редактируется в разделе «Настройки поиска» (глобально, с историей версий) или задаётся индивидуально при запуске («Со своими словами»). Список `config/sources.yaml` пока содержит 4 стартовых источника (СИБУР, Neftegaz.RU, ChemPort.RU, Метапром) — требуется расширение/адаптация под алюминиевые сайты и селекторы.
+- Поиск переориентирован на алюминиевую тематику СТД (приоритетные фразы «алюминиевая лента», «алюминиевая лента АД31» и др.); словарь редактируется в разделе «Настройки поиска» (глобально, с историей версий) или задаётся индивидуально при запуске («Со своими словами»). Стартовый `config/sources.yaml` содержит Метапром, КУМЗ, РУСАЛ, Металлсервис (mc.ru), РЕАЛИТ и Алюмет; источники управляются через страницу «Источники» (CRUD). Старые СИБУР, Neftegaz.RU и ChemPort.Ru отключены; для точного извлечения товаров нужны селекторы под конкретные сайты.
 - Товар vs новость: HTML-фолбэк может сохранять новостные страницы как «товар»; нужны селекторы/адаптеры и правила классификации.
 - Не реализованы: RAG-карточки, Битрикс24, рассылка, планировщик, роли пользователей, CI/e2e.
 - Скоринг отображается в баллах (взвешенная сумма от backend), не в процентах.

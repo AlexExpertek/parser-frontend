@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useQuery } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
+import { message } from 'ant-design-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
+  DeleteOutlined,
+  EditOutlined,
   ExportOutlined,
   GlobalOutlined,
   RightOutlined,
@@ -13,12 +16,15 @@ import {
 } from '@ant-design/icons-vue';
 
 import { hasSourceAuth, sourceModeLabel } from '@/entities/source';
-import { fetchSources, getErrorMessage } from '@/shared/api';
+import { deleteSource, fetchSources, getErrorMessage } from '@/shared/api';
 import type { SourceResponse } from '@/shared/api/types';
 import { formatDateTime } from '@/shared/lib/format';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import TableSkeleton from '@/shared/ui/TableSkeleton.vue';
+import SourceFormModal from '@/widgets/SourceFormModal/SourceFormModal.vue';
+
+const queryClient = useQueryClient();
 
 const query = useQuery({
   queryKey: ['sources'],
@@ -46,10 +52,46 @@ const columns: TableColumnsType<SourceResponse> = [
 
 const drawerOpen = ref(false);
 const selected = ref<SourceResponse | null>(null);
+const modalOpen = ref(false);
+const editing = ref<SourceResponse | null>(null);
+const deleting = ref(false);
 
 function openSource(source: SourceResponse): void {
   selected.value = source;
   drawerOpen.value = true;
+}
+
+function openCreate(): void {
+  editing.value = null;
+  modalOpen.value = true;
+}
+
+function openEdit(source: SourceResponse): void {
+  editing.value = source;
+  modalOpen.value = true;
+}
+
+function onSaved(saved: SourceResponse): void {
+  void queryClient.invalidateQueries({ queryKey: ['sources'] });
+  if (selected.value?.id === saved.id) {
+    selected.value = saved;
+  }
+}
+
+async function removeSelected(): Promise<void> {
+  if (!selected.value || deleting.value) return;
+  deleting.value = true;
+  try {
+    await deleteSource(selected.value.id);
+    message.success('Источник удалён');
+    drawerOpen.value = false;
+    selected.value = null;
+    await queryClient.invalidateQueries({ queryKey: ['sources'] });
+  } catch (error) {
+    message.error(getErrorMessage(error));
+  } finally {
+    deleting.value = false;
+  }
 }
 
 function customRow(record: SourceResponse) {
@@ -71,7 +113,7 @@ function refresh(): void {
   void query.refetch();
 }
 
-defineExpose({ refresh });
+defineExpose({ refresh, openCreate });
 </script>
 
 <template>
@@ -173,7 +215,11 @@ defineExpose({ refresh });
             </template>
           </template>
         </a-table>
-        <EmptyState v-else title="Источников пока нет" description="Backend ещё не передал конфигурацию источников." />
+        <EmptyState
+          v-else
+          title="Источников пока нет"
+          description="Нажмите «Добавить источник», чтобы добавить первый сайт для обхода."
+        />
       </a-spin>
     </div>
 
@@ -186,6 +232,26 @@ defineExpose({ refresh });
       @close="drawerOpen = false"
     >
       <div v-if="selected" class="pf-source-drawer">
+        <div class="pf-source-drawer__actions">
+          <a-button @click="openEdit(selected)">
+            <template #icon><EditOutlined /></template>
+            Редактировать
+          </a-button>
+          <a-popconfirm
+            title="Удалить источник?"
+            description="Если у источника уже есть страницы или найденные товары, удаление будет отклонено — тогда просто отключите его."
+            ok-text="Удалить"
+            cancel-text="Отмена"
+            :disabled="deleting"
+            @confirm="removeSelected"
+          >
+            <a-button danger :loading="deleting">
+              <template #icon><DeleteOutlined /></template>
+              Удалить
+            </a-button>
+          </a-popconfirm>
+        </div>
+
         <div class="pf-source-drawer__head-meta">
           <span class="pf-sources__enabled" :class="{ 'pf-sources__enabled--off': !selected.enabled }">
             <CheckCircleOutlined v-if="selected.enabled" />
@@ -193,6 +259,7 @@ defineExpose({ refresh });
             {{ selected.enabled ? 'Включён' : 'Выключен' }}
           </span>
           <span class="pf-sources__mode"><ThunderboltOutlined /> {{ sourceModeLabel(selected.mode) }}</span>
+          <span class="pf-mono">{{ selected.key }}</span>
           <span class="pf-muted">Обновлён {{ formatDateTime(selected.updated_at) }}</span>
         </div>
 
@@ -259,6 +326,8 @@ defineExpose({ refresh });
         </section>
       </div>
     </a-drawer>
+
+    <SourceFormModal v-model:open="modalOpen" :source="editing" @saved="onSaved" />
   </div>
 </template>
 
@@ -457,6 +526,13 @@ defineExpose({ refresh });
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.pf-source-drawer__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .pf-source-drawer__head-meta {
