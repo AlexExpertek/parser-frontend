@@ -12,22 +12,22 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => Boolean(token.value));
 
-  function setToken(value: string | null): void {
+  const setToken = (value: string | null): void => {
     token.value = value;
     if (value) {
       sessionStorage.setItem(TOKEN_KEY, value);
     } else {
       sessionStorage.removeItem(TOKEN_KEY);
     }
-  }
+  };
 
-  async function login(username: string, password: string): Promise<void> {
+  const login = async (username: string, password: string): Promise<void> => {
     const response = await loginApi({ username, password });
     setToken(response.access_token);
     user.value = await fetchMe();
-  }
+  };
 
-  async function ensureUser(): Promise<void> {
+  const ensureUser = async (): Promise<void> => {
     if (!token.value || user.value) return;
     loadingUser.value = true;
     try {
@@ -38,12 +38,12 @@ export const useAuthStore = defineStore('auth', () => {
     } finally {
       loadingUser.value = false;
     }
-  }
+  };
 
-  function logout(): void {
+  const logout = (): void => {
     setToken(null);
     user.value = null;
-  }
+  };
 
   return { token, user, loadingUser, isAuthenticated, login, ensureUser, logout, setToken };
 });

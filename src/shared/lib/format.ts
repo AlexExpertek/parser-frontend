@@ -2,19 +2,19 @@ import dayjs from 'dayjs';
 
 import type { LogLevel } from '@/shared/api/types';
 
-export function formatDateTime(value: string | null | undefined): string {
+export const formatDateTime = (value: string | null | undefined): string => {
   if (!value) return '—';
   const date = dayjs(value);
   return date.isValid() ? date.format('DD.MM.YYYY, HH:mm') : '—';
-}
+};
 
-export function formatTime(value: string | null | undefined): string {
+export const formatTime = (value: string | null | undefined): string => {
   if (!value) return '--:--:--';
   const date = dayjs(value);
   return date.isValid() ? date.format('HH:mm:ss') : '--:--:--';
-}
+};
 
-export function formatDuration(start: string | null | undefined, end: string | null | undefined): string {
+export const formatDuration = (start: string | null | undefined, end: string | null | undefined): string => {
   if (!start) return '—';
   const startDate = dayjs(start);
   const endDate = end ? dayjs(end) : dayjs();
@@ -26,23 +26,23 @@ export function formatDuration(start: string | null | undefined, end: string | n
   if (minutes < 60) return `${minutes} мин ${seconds} с`;
   const hours = Math.floor(minutes / 60);
   return `${hours} ч ${minutes % 60} мин`;
-}
+};
 
-export function formatNumber(value: number | null | undefined): string {
+export const formatNumber = (value: number | null | undefined): string => {
   if (value === null || value === undefined) return '—';
   return new Intl.NumberFormat('ru-RU').format(value);
-}
+};
 
-export function formatScore(score: number): string {
+export const formatScore = (score: number): string => {
   const rounded = Math.round(score * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',');
-}
+};
 
-export function logLevelLabel(level: LogLevel): string {
+export const logLevelLabel = (level: LogLevel): string => {
   const labels: Record<LogLevel, string> = {
     info: 'INFO',
     warning: 'WARN',
     error: 'ERROR',
   };
   return labels[level];
-}
+};

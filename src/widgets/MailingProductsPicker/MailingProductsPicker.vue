@@ -110,20 +110,20 @@ const columns: TableColumnsType<ItemResponse> = [
   { title: 'Артикул', key: 'article', width: 120 },
 ];
 
-function isSelected(itemId: number): boolean {
+const isSelected = (itemId: number): boolean => {
   return selectedItems.value.some((item) => item.id === itemId);
-}
+};
 
-function toPicked(item: ItemResponse): PickedMailingProduct {
+const toPicked = (item: ItemResponse): PickedMailingProduct => {
   return {
     id: item.id,
     name: productDisplayName(item),
     article: item.article,
     url: item.url,
   };
-}
+};
 
-function toggleItem(item: ItemResponse, checked: boolean): void {
+const toggleItem = (item: ItemResponse, checked: boolean): void => {
   if (checked) {
     if (!isSelected(item.id)) {
       selectedItems.value = [...selectedItems.value, toPicked(item)];
@@ -132,9 +132,9 @@ function toggleItem(item: ItemResponse, checked: boolean): void {
     selectAllChecked.value = false;
     selectedItems.value = selectedItems.value.filter((entry) => entry.id !== item.id);
   }
-}
+};
 
-async function loadAllFiltered(): Promise<ItemResponse[]> {
+const loadAllFiltered = async (): Promise<ItemResponse[]> => {
   const all: ItemResponse[] = [];
   const limit = 500;
   let offset = 0;
@@ -150,9 +150,9 @@ async function loadAllFiltered(): Promise<ItemResponse[]> {
     if (response.items.length === 0 || offset >= response.total) break;
   }
   return all;
-}
+};
 
-async function toggleAll(checked: boolean): Promise<void> {
+const toggleAll = async (checked: boolean): Promise<void> => {
   if (!checked) {
     selectedItems.value = [];
     selectAllChecked.value = false;
@@ -169,32 +169,32 @@ async function toggleAll(checked: boolean): Promise<void> {
   } finally {
     selectingAll.value = false;
   }
-}
+};
 
 const hasFilters = computed(
   () => Boolean(debouncedSearch.value || industryFilter.value !== undefined),
 );
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   searchInput.value = '';
   debouncedSearch.value = '';
   industryFilter.value = undefined;
   page.value = 1;
   selectAllChecked.value = false;
-}
+};
 
-function onPageChange(nextPage: number): void {
+const onPageChange = (nextPage: number): void => {
   page.value = nextPage;
-}
+};
 
-function close(): void {
+const close = (): void => {
   emit('update:open', false);
-}
+};
 
-function confirm(): void {
+const confirm = (): void => {
   emit('confirm', [...selectedItems.value]);
   emit('update:open', false);
-}
+};
 </script>
 
 <template>

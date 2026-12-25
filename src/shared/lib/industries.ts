@@ -6,17 +6,17 @@ export interface FlatIndustryOption {
   depth: number;
 }
 
-function collectDescendantIds(node: IndustryResponse, target: Set<number>): void {
+const collectDescendantIds = (node: IndustryResponse, target: Set<number>): void => {
   for (const child of node.children) {
     target.add(child.id);
     collectDescendantIds(child, target);
   }
-}
+};
 
-export function flattenIndustryOptions(
+export const flattenIndustryOptions = (
   tree: IndustryResponse[],
   options: { excludeId?: number } = {},
-): FlatIndustryOption[] {
+): FlatIndustryOption[] => {
   const excluded = new Set<number>();
   if (options.excludeId !== undefined) {
     const stack = [...tree];
@@ -32,40 +32,40 @@ export function flattenIndustryOptions(
   }
 
   const result: FlatIndustryOption[] = [];
-  function walk(nodes: IndustryResponse[], path: string[], depth: number): void {
+  const walk = (nodes: IndustryResponse[], path: string[], depth: number): void => {
     for (const node of nodes) {
       if (excluded.has(node.id)) continue;
       const nextPath = [...path, node.name];
       result.push({ value: node.id, label: nextPath.join(' / '), depth });
       walk(node.children, nextPath, depth + 1);
     }
-  }
+  };
   walk(tree, [], 0);
   return result;
-}
+};
 
-export function findIndustry(
+export const findIndustry = (
   tree: IndustryResponse[],
   industryId: number,
-): IndustryResponse | null {
+): IndustryResponse | null => {
   for (const node of tree) {
     if (node.id === industryId) return node;
     const found = findIndustry(node.children, industryId);
     if (found) return found;
   }
   return null;
-}
+};
 
-export function findIndustryPath(tree: IndustryResponse[], industryId: number): number[] {
+export const findIndustryPath = (tree: IndustryResponse[], industryId: number): number[] => {
   for (const node of tree) {
     if (node.id === industryId) return [node.id];
     const childPath = findIndustryPath(node.children, industryId);
     if (childPath.length > 0) return [node.id, ...childPath];
   }
   return [];
-}
+};
 
-export function parseKeywords(value: string): string[] {
+export const parseKeywords = (value: string): string[] => {
   const result: string[] = [];
   const seen = new Set<string>();
   for (const line of value.split(/\r?\n/)) {
@@ -77,4 +77,4 @@ export function parseKeywords(value: string): string[] {
     result.push(keyword);
   }
   return result;
-}
+};

@@ -88,7 +88,7 @@ const stubs = {
   'a-skeleton': SkeletonStub,
 };
 
-function mountTree(props: { selectedId?: number } = {}) {
+const mountTree = (props: { selectedId?: number } = {}) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -104,25 +104,25 @@ function mountTree(props: { selectedId?: number } = {}) {
       stubs,
     },
   });
-}
+};
 
-function rowByText(wrapper: ReturnType<typeof mountTree>, text: string) {
+const rowByText = (wrapper: ReturnType<typeof mountTree>, text: string) => {
   return wrapper.findAll('.pf-industry-node__row').find((row) => row.text().includes(text));
-}
+};
 
-function buttonByTitle(
+const buttonByTitle = (
   rootElement: ReturnType<typeof rowByText>,
   title: string,
-) {
+) => {
   return rootElement?.findAll('button').find((button) => button.attributes('title') === title);
-}
+};
 
-async function waitForText(wrapper: ReturnType<typeof mountTree>, text: string) {
+const waitForText = async (wrapper: ReturnType<typeof mountTree>, text: string) => {
   await flushPromises();
   await vi.waitFor(() => {
     expect(wrapper.text()).toContain(text);
   });
-}
+};
 
 describe('IndustriesTree', () => {
   beforeEach(() => {

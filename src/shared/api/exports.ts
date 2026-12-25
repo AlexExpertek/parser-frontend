@@ -9,13 +9,13 @@ export interface ProductsExportFilters {
   industry_id?: number;
 }
 
-function cleanParams(params: Record<string, unknown>): Record<string, unknown> {
+const cleanParams = (params: Record<string, unknown>): Record<string, unknown> => {
   return Object.fromEntries(
     Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''),
   );
-}
+};
 
-export async function downloadRunExport(runId: number, format: ExportFormat): Promise<void> {
+export const downloadRunExport = async (runId: number, format: ExportFormat): Promise<void> => {
   const response = await api.get<Blob>(`/runs/${runId}/export`, {
     params: { format },
     responseType: 'blob',
@@ -26,12 +26,12 @@ export async function downloadRunExport(runId: number, format: ExportFormat): Pr
     `run_${runId}.${format}`,
   );
   downloadBlob(response.data, filename);
-}
+};
 
-export async function downloadProductsExport(
+export const downloadProductsExport = async (
   filters: ProductsExportFilters,
   format: ExportFormat,
-): Promise<void> {
+): Promise<void> => {
   const response = await api.get<Blob>('/items/export', {
     params: cleanParams({ ...filters, format }),
     responseType: 'blob',
@@ -42,4 +42,4 @@ export async function downloadProductsExport(
     `products.${format}`,
   );
   downloadBlob(response.data, filename);
-}
+};

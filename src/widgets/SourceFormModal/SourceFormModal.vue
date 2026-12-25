@@ -74,7 +74,7 @@ const modeOptions = computed(() =>
   SOURCE_MODES.map((mode) => ({ value: mode, label: sourceModeLabel(mode) })),
 );
 
-function resetForm(source: SourceResponse | null): void {
+const resetForm = (source: SourceResponse | null): void => {
   if (source) {
     form.key = source.key;
     form.name = source.name;
@@ -110,7 +110,7 @@ function resetForm(source: SourceResponse | null): void {
   form.selectors_text = '{}';
   form.auth_text = '{}';
   form.enabled = true;
-}
+};
 
 watch(
   () => [props.open, props.source] as const,
@@ -120,31 +120,31 @@ watch(
   { immediate: true },
 );
 
-function toNullableNumber(value: number | string | null): number | null {
+const toNullableNumber = (value: number | string | null): number | null => {
   if (value === null || value === '') return null;
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : null;
-}
+};
 
-function setMaxPages(value: number | string | null): void {
+const setMaxPages = (value: number | string | null): void => {
   form.max_pages = toNullableNumber(value);
-}
+};
 
-function setMaxDepth(value: number | string | null): void {
+const setMaxDepth = (value: number | string | null): void => {
   form.max_depth = toNullableNumber(value);
-}
+};
 
-function setDelaySeconds(value: number | string | null): void {
+const setDelaySeconds = (value: number | string | null): void => {
   form.delay_seconds = toNullableNumber(value);
-}
+};
 
-function setMode(value: unknown): void {
+const setMode = (value: unknown): void => {
   if (typeof value === 'string' && SOURCE_MODES.includes(value as SourceMode)) {
     form.mode = value as SourceMode;
   }
-}
+};
 
-function validate(): string | null {
+const validate = (): string | null => {
   const key = form.key.trim().toLowerCase();
   if (!key) return 'Укажите ключ источника';
   if (!/^[a-z0-9][a-z0-9_-]{0,99}$/.test(key)) {
@@ -161,9 +161,9 @@ function validate(): string | null {
     }
   }
   return null;
-}
+};
 
-function collectPayload(): SourceCreateRequest | null {
+const collectPayload = (): SourceCreateRequest | null => {
   const error = validate();
   if (error) {
     antMessage.warning(error);
@@ -195,14 +195,14 @@ function collectPayload(): SourceCreateRequest | null {
     auth,
     enabled: form.enabled,
   };
-}
+};
 
-function close(): void {
+const close = (): void => {
   if (saving.value) return;
   emit('update:open', false);
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (saving.value) return;
   const payload = collectPayload();
   if (!payload) return;
@@ -219,7 +219,7 @@ async function submit(): Promise<void> {
   } finally {
     saving.value = false;
   }
-}
+};
 </script>
 
 <template>

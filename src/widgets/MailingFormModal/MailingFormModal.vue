@@ -61,7 +61,7 @@ const recipientsLoading = computed(
   () => recipientsQuery.isPending.value && recipients.value.length === 0,
 );
 
-function applyPendingRecipients(): void {
+const applyPendingRecipients = (): void => {
   if (pendingBitrixIds.value === null) return;
   const ids = pendingBitrixIds.value;
   if (recipients.value.length === 0 && ids.length > 0) return;
@@ -70,7 +70,7 @@ function applyPendingRecipients(): void {
     .filter((contact) => wanted.has(contact.bitrix_id))
     .map((contact) => contact.id);
   pendingBitrixIds.value = null;
-}
+};
 
 watch(
   () => [props.open, props.mailing] as const,
@@ -112,11 +112,11 @@ watch(recipients, () => {
   applyPendingRecipients();
 });
 
-function isRecipientSelected(recipientId: number): boolean {
+const isRecipientSelected = (recipientId: number): boolean => {
   return selectedRecipientIds.value.includes(recipientId);
-}
+};
 
-function toggleRecipient(recipientId: number, checked: boolean): void {
+const toggleRecipient = (recipientId: number, checked: boolean): void => {
   if (checked) {
     if (!isRecipientSelected(recipientId)) {
       selectedRecipientIds.value = [...selectedRecipientIds.value, recipientId];
@@ -124,7 +124,7 @@ function toggleRecipient(recipientId: number, checked: boolean): void {
   } else {
     selectedRecipientIds.value = selectedRecipientIds.value.filter((id) => id !== recipientId);
   }
-}
+};
 
 const allRecipientsSelected = computed(
   () =>
@@ -135,40 +135,40 @@ const someRecipientsSelected = computed(
   () => selectedRecipientIds.value.length > 0 && !allRecipientsSelected.value,
 );
 
-function toggleAllRecipients(checked: boolean): void {
+const toggleAllRecipients = (checked: boolean): void => {
   selectedRecipientIds.value = checked ? recipients.value.map((contact) => contact.id) : [];
-}
+};
 
-function openPicker(): void {
+const openPicker = (): void => {
   pickerOpen.value = true;
-}
+};
 
-function onProductsConfirm(products: PickedMailingProduct[]): void {
+const onProductsConfirm = (products: PickedMailingProduct[]): void => {
   selectedProducts.value = products;
-}
+};
 
-function clearProducts(): void {
+const clearProducts = (): void => {
   selectedProducts.value = [];
-}
+};
 
-function openCompaniesPicker(): void {
+const openCompaniesPicker = (): void => {
   companiesPickerOpen.value = true;
-}
+};
 
-function onCompaniesConfirm(companies: PickedMailingCompany[]): void {
+const onCompaniesConfirm = (companies: PickedMailingCompany[]): void => {
   selectedCompanies.value = companies;
-}
+};
 
-function clearCompanies(): void {
+const clearCompanies = (): void => {
   selectedCompanies.value = [];
-}
+};
 
-function close(): void {
+const close = (): void => {
   if (saving.value) return;
   emit('update:open', false);
-}
+};
 
-async function submit(action: MailingAction): Promise<void> {
+const submit = async (action: MailingAction): Promise<void> => {
   if (saving.value) return;
   const title = form.title.trim();
   if (!title) {
@@ -208,7 +208,7 @@ async function submit(action: MailingAction): Promise<void> {
   } finally {
     savingAction.value = null;
   }
-}
+};
 </script>
 
 <template>

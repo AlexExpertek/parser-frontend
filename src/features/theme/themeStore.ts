@@ -5,7 +5,7 @@ export type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'pf-theme';
 
-function getInitialTheme(): ThemeMode {
+const getInitialTheme = (): ThemeMode => {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
@@ -13,7 +13,7 @@ function getInitialTheme(): ThemeMode {
     // ignore storage errors
   }
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
+};
 
 export const useThemeStore = defineStore('theme', () => {
   const mode = ref<ThemeMode>(getInitialTheme());
@@ -34,9 +34,9 @@ export const useThemeStore = defineStore('theme', () => {
     applyTheme(value);
   });
 
-  function toggle(): void {
+  const toggle = (): void => {
     mode.value = mode.value === 'dark' ? 'light' : 'dark';
-  }
+  };
 
   return { mode, isDark, toggle };
 });

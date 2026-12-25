@@ -21,7 +21,7 @@ const task: RunResponse = {
   finished_at: '2026-12-24T10:01:00Z',
 };
 
-function mountTable(tasks: RunResponse[] = [task]) {
+const mountTable = (tasks: RunResponse[] = [task]) => {
   return mount(TasksTable, {
     props: {
       tasks,
@@ -37,7 +37,7 @@ function mountTable(tasks: RunResponse[] = [task]) {
       },
     },
   });
-}
+};
 
 describe('TasksTable', () => {
   it('opens a task when clicking the row', async () => {

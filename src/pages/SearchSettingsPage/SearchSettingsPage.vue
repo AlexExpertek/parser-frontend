@@ -51,13 +51,13 @@ const activeLoaded = ref(false);
 const saving = ref(false);
 const restoring = ref<number | null>(null);
 
-function applyActive(data: SearchSettingsResponse): void {
+const applyActive = (data: SearchSettingsResponse): void => {
   const normalized = normalizeSearchConfig(data.config);
   config.value = normalized;
   baseJson.value = JSON.stringify(normalized);
   activeVersion.value = data.version;
   activeLoaded.value = true;
-}
+};
 
 watch(
   () => activeQuery.data.value,
@@ -80,12 +80,12 @@ const pageError = computed(() => getErrorMessage(activeQuery.error.value));
 const historyItems = computed(() => historyQuery.data.value?.items ?? []);
 const historyTotal = computed(() => historyQuery.data.value?.total ?? 0);
 
-function resetEdits(): void {
+const resetEdits = (): void => {
   const data = activeQuery.data.value;
   if (data) applyActive(data);
-}
+};
 
-async function save(): Promise<void> {
+const save = async (): Promise<void> => {
   if (!hasChanges.value || saving.value) return;
   const normalized = normalizeSearchConfig(config.value);
   if (!hasSearchRules(normalized)) {
@@ -105,9 +105,9 @@ async function save(): Promise<void> {
   } finally {
     saving.value = false;
   }
-}
+};
 
-async function restoreVersion(version: number): Promise<void> {
+const restoreVersion = async (version: number): Promise<void> => {
   if (restoring.value !== null) return;
   restoring.value = version;
   try {
@@ -121,20 +121,20 @@ async function restoreVersion(version: number): Promise<void> {
   } finally {
     restoring.value = null;
   }
-}
+};
 
-function refreshAll(): void {
+const refreshAll = (): void => {
   void activeQuery.refetch();
   void historyQuery.refetch();
-}
+};
 
 const viewOpen = ref(false);
 const viewSetting = ref<SearchSettingsResponse | null>(null);
 
-function openView(item: SearchSettingsResponse): void {
+const openView = (item: SearchSettingsResponse): void => {
   viewSetting.value = item;
   viewOpen.value = true;
-}
+};
 </script>
 
 <template>

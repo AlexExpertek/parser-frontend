@@ -1,6 +1,6 @@
 import type { SearchConfig, WeightedPhrase } from '@/shared/api/types';
 
-function cleanTerms(terms: string[] | undefined): string[] {
+const cleanTerms = (terms: string[] | undefined): string[] => {
   const seen = new Set<string>();
   const result: string[] = [];
   for (const raw of terms ?? []) {
@@ -12,9 +12,9 @@ function cleanTerms(terms: string[] | undefined): string[] {
     result.push(value);
   }
   return result;
-}
+};
 
-function cleanPhrases(phrases: WeightedPhrase[] | undefined): WeightedPhrase[] {
+const cleanPhrases = (phrases: WeightedPhrase[] | undefined): WeightedPhrase[] => {
   const seen = new Set<string>();
   const result: WeightedPhrase[] = [];
   for (const phrase of phrases ?? []) {
@@ -30,14 +30,14 @@ function cleanPhrases(phrases: WeightedPhrase[] | undefined): WeightedPhrase[] {
     });
   }
   return result;
-}
+};
 
-function cleanWeight(value: unknown, fallback: number): number {
+const cleanWeight = (value: unknown, fallback: number): number => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-}
+};
 
-export function emptySearchConfig(): SearchConfig {
+export const emptySearchConfig = (): SearchConfig => {
   return {
     terms: [],
     stop_words: [],
@@ -48,9 +48,9 @@ export function emptySearchConfig(): SearchConfig {
     boost_terms: [],
     boost_weight: 1,
   };
-}
+};
 
-export function normalizeSearchConfig(config: SearchConfig): SearchConfig {
+export const normalizeSearchConfig = (config: SearchConfig): SearchConfig => {
   return {
     terms: cleanTerms(config.terms),
     stop_words: cleanTerms(config.stop_words),
@@ -61,9 +61,9 @@ export function normalizeSearchConfig(config: SearchConfig): SearchConfig {
     boost_terms: cleanTerms(config.boost_terms),
     boost_weight: cleanWeight(config.boost_weight, 1),
   };
-}
+};
 
-export function cloneSearchConfig(config: SearchConfig): SearchConfig {
+export const cloneSearchConfig = (config: SearchConfig): SearchConfig => {
   return {
     terms: [...(config.terms ?? [])],
     stop_words: [...(config.stop_words ?? [])],
@@ -74,12 +74,12 @@ export function cloneSearchConfig(config: SearchConfig): SearchConfig {
     boost_terms: [...(config.boost_terms ?? [])],
     boost_weight: config.boost_weight,
   };
-}
+};
 
-export function hasSearchRules(config: SearchConfig): boolean {
+export const hasSearchRules = (config: SearchConfig): boolean => {
   const normalized = normalizeSearchConfig(config);
   const hasPhrases = normalized.priority_phrases.length > 0;
   const hasCombo = normalized.material_terms.length > 0 && normalized.product_terms.length > 0;
   const hasLegacy = (normalized.terms ?? []).length > 0;
   return hasPhrases || hasCombo || hasLegacy;
-}
+};

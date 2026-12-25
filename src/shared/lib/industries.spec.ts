@@ -8,12 +8,12 @@ import {
   parseKeywords,
 } from './industries';
 
-function node(
+const node = (
   id: number,
   name: string,
   parentId: number | null,
   children: IndustryResponse[] = [],
-): IndustryResponse {
+): IndustryResponse => {
   return {
     id,
     parent_id: parentId,
@@ -25,7 +25,7 @@ function node(
     created_at: '2026-12-25T08:00:00Z',
     updated_at: '2026-12-25T08:00:00Z',
   };
-}
+};
 
 const grandchild = node(3, 'Вентфасады', 2);
 const child = node(2, 'Фасады', 1, [grandchild]);

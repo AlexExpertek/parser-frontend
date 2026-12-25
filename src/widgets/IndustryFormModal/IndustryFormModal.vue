@@ -51,7 +51,7 @@ const parentOptions = computed(() =>
   })),
 );
 
-function resetForm(): void {
+const resetForm = (): void => {
   if (props.industry) {
     form.name = props.industry.name;
     form.parent_id = props.industry.parent_id ?? undefined;
@@ -63,7 +63,7 @@ function resetForm(): void {
   form.parent_id = props.parent?.id ?? undefined;
   form.description = '';
   form.keywords_text = '';
-}
+};
 
 watch(
   () => [props.open, props.industry, props.parent] as const,
@@ -73,21 +73,21 @@ watch(
   { immediate: true },
 );
 
-function setParent(value: unknown): void {
+const setParent = (value: unknown): void => {
   if (value === undefined || value === null || value === '') {
     form.parent_id = undefined;
     return;
   }
   const parsed = typeof value === 'number' ? value : Number(value);
   form.parent_id = Number.isFinite(parsed) ? parsed : undefined;
-}
+};
 
-function close(): void {
+const close = (): void => {
   if (saving.value) return;
   emit('update:open', false);
-}
+};
 
-function buildPayload(): IndustryCreateRequest | IndustryUpdateRequest | null {
+const buildPayload = (): IndustryCreateRequest | IndustryUpdateRequest | null => {
   const name = form.name.trim();
   if (!name) {
     antMessage.warning('Укажите название сферы');
@@ -103,9 +103,9 @@ function buildPayload(): IndustryCreateRequest | IndustryUpdateRequest | null {
     description: form.description.trim() || null,
     keywords: parseKeywords(form.keywords_text),
   };
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (saving.value) return;
   const payload = buildPayload();
   if (!payload) return;
@@ -122,7 +122,7 @@ async function submit(): Promise<void> {
   } finally {
     saving.value = false;
   }
-}
+};
 </script>
 
 <template>

@@ -5,7 +5,7 @@ import type { RunLogResponse, RunResponse } from '@/shared/api/types';
 import { createRunSocket, type RunSocket, type SocketStatus } from '@/shared/ws';
 import { isTerminalStatus, type RunWsMessage, type WsStatusEvent } from '@/shared/ws/protocol';
 
-export function useTaskMonitor(runId: Ref<number> | ComputedRef<number>) {
+export const useTaskMonitor = (runId: Ref<number> | ComputedRef<number>) => {
   const queryClient = useQueryClient();
 
   const liveRun = ref<RunResponse | null>(null);
@@ -18,20 +18,20 @@ export function useTaskMonitor(runId: Ref<number> | ComputedRef<number>) {
   let socket: RunSocket | null = null;
   let localLogId = -1;
 
-  function disconnect(): void {
+  const disconnect = (): void => {
     socket?.close();
     socket = null;
-  }
+  };
 
-  function invalidateAfterFinish(): void {
+  const invalidateAfterFinish = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['task', runId.value] });
     void queryClient.invalidateQueries({ queryKey: ['task', runId.value, 'logs'] });
     void queryClient.invalidateQueries({ queryKey: ['task', runId.value, 'items'] });
     void queryClient.invalidateQueries({ queryKey: ['tasks'] });
     void queryClient.invalidateQueries({ queryKey: ['products'] });
-  }
+  };
 
-  function applyStatusEvent(event: WsStatusEvent): void {
+  const applyStatusEvent = (event: WsStatusEvent): void => {
     const existing = liveRun.value;
     if (existing) {
       const terminal = isTerminalStatus(event.data.status);
@@ -49,9 +49,9 @@ export function useTaskMonitor(runId: Ref<number> | ComputedRef<number>) {
     if (isTerminalStatus(event.data.status)) {
       invalidateAfterFinish();
     }
-  }
+  };
 
-  function handleMessage(message: RunWsMessage): void {
+  const handleMessage = (message: RunWsMessage): void => {
     if (message.type === 'snapshot') {
       liveRun.value = message.data.run;
       logs.value = message.data.logs.slice(-1000);
@@ -97,9 +97,9 @@ export function useTaskMonitor(runId: Ref<number> | ComputedRef<number>) {
       case 'command':
         break;
     }
-  }
+  };
 
-  function connect(): void {
+  const connect = (): void => {
     disconnect();
     streamError.value = null;
     connectionStatus.value = 'connecting';
@@ -110,16 +110,16 @@ export function useTaskMonitor(runId: Ref<number> | ComputedRef<number>) {
       },
     });
     socket.connect();
-  }
+  };
 
-  function hydrate(run: RunResponse | null | undefined, initialLogs?: RunLogResponse[]): void {
+  const hydrate = (run: RunResponse | null | undefined, initialLogs?: RunLogResponse[]): void => {
     if (run && !liveRun.value) {
       liveRun.value = run;
     }
     if (initialLogs && logs.value.length === 0) {
       logs.value = initialLogs.slice(-200);
     }
-  }
+  };
 
   watch(
     runId,
@@ -144,4 +144,4 @@ export function useTaskMonitor(runId: Ref<number> | ComputedRef<number>) {
     streamError,
     hydrate,
   };
-}
+};

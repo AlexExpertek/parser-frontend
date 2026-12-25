@@ -32,14 +32,14 @@ const search = ref('');
 const expandedIds = ref<number[]>([]);
 let initialized = false;
 
-function expandAncestors(industryId: number): void {
+const expandAncestors = (industryId: number): void => {
   const path = findIndustryPath(industries.value, industryId);
   if (path.length <= 1) return;
   const next = new Set([...expandedIds.value, ...path.slice(0, -1)]);
   if (next.size !== expandedIds.value.length) {
     expandedIds.value = [...next];
   }
-}
+};
 
 watch(
   [industries, () => props.selectedId, () => query.isSuccess.value] as const,
@@ -66,7 +66,7 @@ const filteredTree = computed<IndustryResponse[]>(() => {
   const term = search.value.trim().toLowerCase();
   if (!term) return industries.value;
 
-  function filterNodes(nodes: IndustryResponse[]): IndustryResponse[] {
+  const filterNodes = (nodes: IndustryResponse[]): IndustryResponse[] => {
     const result: IndustryResponse[] = [];
     for (const node of nodes) {
       const filteredChildren = filterNodes(node.children);
@@ -77,47 +77,47 @@ const filteredTree = computed<IndustryResponse[]>(() => {
       }
     }
     return result;
-  }
+  };
 
   return filterNodes(industries.value);
 });
 
-function toggle(industryId: number): void {
+const toggle = (industryId: number): void => {
   const index = expandedIds.value.indexOf(industryId);
   if (index >= 0) {
     expandedIds.value = expandedIds.value.filter((id) => id !== industryId);
   } else {
     expandedIds.value = [...expandedIds.value, industryId];
   }
-}
+};
 
-function selectNode(node: IndustryResponse): void {
+const selectNode = (node: IndustryResponse): void => {
   emit('select', node);
-}
+};
 
 const modalOpen = ref(false);
 const editing = ref<IndustryResponse | null>(null);
 const parentForCreate = ref<IndustryResponse | null>(null);
 
-function openCreateRoot(): void {
+const openCreateRoot = (): void => {
   editing.value = null;
   parentForCreate.value = null;
   modalOpen.value = true;
-}
+};
 
-function openCreateChild(node: IndustryResponse): void {
+const openCreateChild = (node: IndustryResponse): void => {
   editing.value = null;
   parentForCreate.value = node;
   modalOpen.value = true;
-}
+};
 
-function openEdit(node: IndustryResponse): void {
+const openEdit = (node: IndustryResponse): void => {
   editing.value = node;
   parentForCreate.value = null;
   modalOpen.value = true;
-}
+};
 
-async function onSaved(saved: IndustryResponse): Promise<void> {
+const onSaved = async (saved: IndustryResponse): Promise<void> => {
   expandedIds.value = [
     ...new Set([...expandedIds.value, saved.id, ...(saved.parent_id ? [saved.parent_id] : [])]),
   ];
@@ -125,9 +125,9 @@ async function onSaved(saved: IndustryResponse): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: ['products'] });
   await queryClient.invalidateQueries({ queryKey: ['task'] });
   if (saved.id === props.selectedId) emit('select', saved);
-}
+};
 
-async function removeIndustry(node: IndustryResponse): Promise<void> {
+const removeIndustry = async (node: IndustryResponse): Promise<void> => {
   try {
     await deleteIndustry(node.id);
     message.success('Сфера удалена');
@@ -137,11 +137,11 @@ async function removeIndustry(node: IndustryResponse): Promise<void> {
   } catch (error) {
     message.error(getErrorMessage(error));
   }
-}
+};
 
-function refresh(): void {
+const refresh = (): void => {
   void query.refetch();
-}
+};
 
 defineExpose({ refresh, openCreate: openCreateRoot });
 </script>

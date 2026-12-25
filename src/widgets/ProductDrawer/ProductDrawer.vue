@@ -58,20 +58,20 @@ watch(
   { immediate: true },
 );
 
-function parseIndustryIds(value: unknown): number[] {
+const parseIndustryIds = (value: unknown): number[] => {
   const raw = Array.isArray(value) ? value : [];
   return [
     ...new Set(
       raw.map((entry) => Number(entry)).filter((entry) => Number.isFinite(entry)),
     ),
   ];
-}
+};
 
-function sameIds(first: number[], second: number[]): boolean {
+const sameIds = (first: number[], second: number[]): boolean => {
   return first.length === second.length && first.every((id) => second.includes(id));
-}
+};
 
-async function persistIndustries(industryIds: number[]): Promise<void> {
+const persistIndustries = async (industryIds: number[]): Promise<void> => {
   const item = props.item;
   if (!item) return;
   savingIndustries.value = true;
@@ -101,9 +101,9 @@ async function persistIndustries(industryIds: number[]): Promise<void> {
       }
     }
   }
-}
+};
 
-async function saveIndustries(value: unknown): Promise<void> {
+const saveIndustries = async (value: unknown): Promise<void> => {
   if (!props.item) return;
   const industryIds = parseIndustryIds(value);
   selectedIndustryIds.value = industryIds;
@@ -112,9 +112,9 @@ async function saveIndustries(value: unknown): Promise<void> {
     return;
   }
   await persistIndustries(industryIds);
-}
+};
 
-function prettyValue(value: unknown): string {
+const prettyValue = (value: unknown): string => {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -123,11 +123,11 @@ function prettyValue(value: unknown): string {
   } catch {
     return String(value);
   }
-}
+};
 
-function close(): void {
+const close = (): void => {
   emit('update:open', false);
-}
+};
 </script>
 
 <template>

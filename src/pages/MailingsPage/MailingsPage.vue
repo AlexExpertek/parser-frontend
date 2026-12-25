@@ -44,38 +44,38 @@ const queryClient = useQueryClient();
 const formOpen = ref(false);
 const editingMailing = ref<MailingDetailResponse | null>(null);
 
-function queryString(value: unknown): string {
+const queryString = (value: unknown): string => {
   if (Array.isArray(value)) {
     const first: unknown = value[0];
     return typeof first === 'string' ? first : '';
   }
   return typeof value === 'string' ? value : '';
-}
+};
 
-function queryPositiveInt(value: unknown): number | undefined {
+const queryPositiveInt = (value: unknown): number | undefined => {
   const raw = queryString(value);
   if (!raw) return undefined;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
-}
+};
 
-function normalizeQuery(query: Record<string, unknown>): Record<string, string> {
+const normalizeQuery = (query: Record<string, unknown>): Record<string, string> => {
   const normalized: Record<string, string> = {};
   for (const [key, value] of Object.entries(query)) {
     const text = queryString(value);
     if (text) normalized[key] = text;
   }
   return normalized;
-}
+};
 
-function queryMatches(current: Record<string, unknown>, desired: Record<string, string>): boolean {
+const queryMatches = (current: Record<string, unknown>, desired: Record<string, string>): boolean => {
   const normalized = normalizeQuery(current);
   const keys = new Set([...Object.keys(normalized), ...Object.keys(desired)]);
   for (const key of keys) {
     if ((normalized[key] ?? '') !== (desired[key] ?? '')) return false;
   }
   return true;
-}
+};
 
 const searchInput = ref(queryString(route.query.q));
 const debouncedSearch = ref(searchInput.value);
@@ -93,7 +93,7 @@ const sortOrder = ref<'asc' | 'desc'>(queryString(route.query.sort_order) === 'a
 const page = ref(queryPositiveInt(route.query.page) ?? 1);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-function desiredQuery(): Record<string, string> {
+const desiredQuery = (): Record<string, string> => {
   const query: Record<string, string> = {};
   if (debouncedSearch.value) query.q = debouncedSearch.value;
   if (statusFilter.value) query.status = statusFilter.value;
@@ -104,13 +104,13 @@ function desiredQuery(): Record<string, string> {
   if (sortOrder.value !== 'desc') query.sort_order = sortOrder.value;
   if (page.value > 1) query.page = String(page.value);
   return query;
-}
+};
 
-function pushQuery(): void {
+const pushQuery = (): void => {
   const desired = desiredQuery();
   if (queryMatches(route.query, desired)) return;
   void router.replace({ query: desired });
-}
+};
 
 watch(
   [debouncedSearch, statusFilter, contentFilter, dateFrom, dateTo, sortBy, sortOrder, page],
@@ -154,20 +154,20 @@ onBeforeUnmount(() => {
   if (searchTimer) clearTimeout(searchTimer);
 });
 
-function setStatus(value: unknown): void {
+const setStatus = (value: unknown): void => {
   statusFilter.value = typeof value === 'string' && value ? value : undefined;
   page.value = 1;
-}
+};
 
-function setContentFilter(value: unknown): void {
+const setContentFilter = (value: unknown): void => {
   contentFilter.value =
     value === 'products' || value === 'companies' || value === 'both' ? value : undefined;
   page.value = 1;
-}
+};
 
-function onDateChange(): void {
+const onDateChange = (): void => {
   page.value = 1;
-}
+};
 
 const COLUMN_SORT_FIELDS: Record<string, string> = {
   id: 'id',
@@ -183,11 +183,11 @@ interface TableSorter {
   order?: 'ascend' | 'descend' | null;
 }
 
-function onTableChange(
+const onTableChange = (
   _pagination: unknown,
   _filters: unknown,
   sorter: TableSorter | TableSorter[],
-): void {
+): void => {
   const active = Array.isArray(sorter) ? sorter[0] : sorter;
   const field = active?.columnKey ? COLUMN_SORT_FIELDS[active.columnKey] : undefined;
   if (!field || !active?.order) {
@@ -198,7 +198,7 @@ function onTableChange(
     sortOrder.value = active.order === 'ascend' ? 'asc' : 'desc';
   }
   page.value = 1;
-}
+};
 
 const hasActiveFilters = computed(
   () =>
@@ -211,7 +211,7 @@ const hasActiveFilters = computed(
     ),
 );
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   if (searchTimer) {
     clearTimeout(searchTimer);
     searchTimer = undefined;
@@ -223,7 +223,7 @@ function resetFilters(): void {
   dateFrom.value = '';
   dateTo.value = '';
   page.value = 1;
-}
+};
 
 const listQuery = useQuery({
   queryKey: computed(() => [
@@ -284,34 +284,34 @@ const columns = computed<TableColumnsType<MailingResponse>>(() => {
   ];
 });
 
-function openCreate(): void {
+const openCreate = (): void => {
   editingMailing.value = null;
   formOpen.value = true;
-}
+};
 
-function openDetail(mailing: MailingResponse): void {
+const openDetail = (mailing: MailingResponse): void => {
   void router.push({ name: 'mailing-detail', params: { id: mailing.id } });
-}
+};
 
-async function onSaved(saved: MailingDetailResponse): Promise<void> {
+const onSaved = async (saved: MailingDetailResponse): Promise<void> => {
   await queryClient.invalidateQueries({ queryKey: ['mailings'] });
   await queryClient.invalidateQueries({ queryKey: ['mailing', saved.id] });
-}
+};
 
-function refresh(): void {
+const refresh = (): void => {
   void listQuery.refetch();
-}
+};
 
-function onPageChange(nextPage: number): void {
+const onPageChange = (nextPage: number): void => {
   page.value = nextPage;
-}
+};
 
-function customRow(record: MailingResponse) {
+const customRow = (record: MailingResponse) => {
   return {
     onClick: () => openDetail(record),
     class: 'pf-row-clickable',
   };
-}
+};
 </script>
 
 <template>

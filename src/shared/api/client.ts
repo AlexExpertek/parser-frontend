@@ -23,11 +23,11 @@ export const api = axios.create({
   timeout: 30_000,
 });
 
-function isLoginRequest(url: string | undefined): boolean {
+const isLoginRequest = (url: string | undefined): boolean => {
   return Boolean(url && url.includes('/auth/login'));
-}
+};
 
-function extractDetail(data: unknown, fallback: string): string {
+const extractDetail = (data: unknown, fallback: string): string => {
   if (typeof data === 'string' && data.trim()) return data;
   if (data && typeof data === 'object' && 'detail' in data) {
     const detail = (data as { detail: unknown }).detail;
@@ -46,7 +46,7 @@ function extractDetail(data: unknown, fallback: string): string {
     }
   }
   return fallback;
-}
+};
 
 api.interceptors.request.use((config) => {
   const token = sessionStorage.getItem(TOKEN_KEY);
@@ -77,8 +77,8 @@ api.interceptors.response.use(
   },
 );
 
-export function getErrorMessage(error: unknown): string {
+export const getErrorMessage = (error: unknown): string => {
   if (error instanceof ApiError) return error.detail;
   if (error instanceof Error) return error.message;
   return 'Неизвестная ошибка';
-}
+};

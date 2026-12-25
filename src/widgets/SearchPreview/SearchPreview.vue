@@ -15,7 +15,7 @@ const loading = ref(false);
 const errorText = ref('');
 const result = ref<SearchSettingsPreviewResponse | null>(null);
 
-function parseCharacteristics(text: string): Record<string, unknown> {
+const parseCharacteristics = (text: string): Record<string, unknown> => {
   const trimmed = text.trim();
   if (!trimmed) return {};
   if (trimmed.startsWith('{')) {
@@ -38,9 +38,9 @@ function parseCharacteristics(text: string): Record<string, unknown> {
     if (key && value) resultMap[key] = value;
   }
   return resultMap;
-}
+};
 
-async function runPreview(): Promise<void> {
+const runPreview = async (): Promise<void> => {
   errorText.value = '';
   result.value = null;
   const normalized = normalizeSearchConfig(props.config);
@@ -62,7 +62,7 @@ async function runPreview(): Promise<void> {
   } finally {
     loading.value = false;
   }
-}
+};
 </script>
 
 <template>

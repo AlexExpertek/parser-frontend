@@ -16,17 +16,17 @@ export interface PickedMailingCompany {
   website: string | null;
 }
 
-export function mailingContentSummary(row: {
+export const mailingContentSummary = (row: {
   items_count: number;
   companies_count: number;
-}): string {
+}): string => {
   const parts: string[] = [];
   if (row.items_count > 0) parts.push(`Товары: ${row.items_count}`);
   if (row.companies_count > 0) parts.push(`Компании: ${row.companies_count}`);
   return parts.length > 0 ? parts.join(' · ') : '—';
-}
+};
 
-export function mailingStatusLabel(status: string): string {
+export const mailingStatusLabel = (status: string): string => {
   switch (status) {
     case 'draft':
       return 'Черновик';
@@ -43,9 +43,9 @@ export function mailingStatusLabel(status: string): string {
     default:
       return status;
   }
-}
+};
 
-export function mailingStatusColor(status: string): string {
+export const mailingStatusColor = (status: string): string => {
   switch (status) {
     case 'completed':
       return 'green';
@@ -59,17 +59,17 @@ export function mailingStatusColor(status: string): string {
     default:
       return 'default';
   }
-}
+};
 
-export function mailingStatusOptions(): Array<{ value: MailingStatus; label: string }> {
+export const mailingStatusOptions = (): Array<{ value: MailingStatus; label: string }> => {
   return [
     { value: 'draft', label: 'Черновик' },
     { value: 'completed', label: 'Отправлено' },
     { value: 'failed', label: 'Ошибка' },
   ];
-}
+};
 
-export function recipientStatusLabel(status: string): string {
+export const recipientStatusLabel = (status: string): string => {
   switch (status) {
     case 'sent':
       return 'Отправлено';
@@ -82,4 +82,4 @@ export function recipientStatusLabel(status: string): string {
     default:
       return status;
   }
-}
+};

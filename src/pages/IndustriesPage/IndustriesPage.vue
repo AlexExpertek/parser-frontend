@@ -12,12 +12,12 @@ import ProductsExplorer from '@/widgets/ProductsExplorer/ProductsExplorer.vue';
 const route = useRoute();
 const router = useRouter();
 
-function queryPositiveInt(value: unknown): number | undefined {
+const queryPositiveInt = (value: unknown): number | undefined => {
   const raw = Array.isArray(value) ? value[0] : value;
   if (typeof raw !== 'string' || !raw) return undefined;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
-}
+};
 
 const treeRef = ref<InstanceType<typeof IndustriesTree> | null>(null);
 const selectedId = ref<number | undefined>(queryPositiveInt(route.query.industry_id));
@@ -36,7 +36,7 @@ watch(
   },
 );
 
-function selectIndustry(node: IndustryResponse | null): void {
+const selectIndustry = (node: IndustryResponse | null): void => {
   selected.value = node;
   selectedId.value = node?.id;
   const current = queryPositiveInt(route.query.industry_id);
@@ -48,7 +48,7 @@ function selectIndustry(node: IndustryResponse | null): void {
     delete nextQuery.industry_id;
   }
   void router.replace({ query: nextQuery });
-}
+};
 </script>
 
 <template>

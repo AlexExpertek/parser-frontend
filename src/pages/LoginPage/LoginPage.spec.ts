@@ -52,7 +52,7 @@ if (!globalThis.ResizeObserver) {
   } as unknown as typeof ResizeObserver;
 }
 
-function mountLogin() {
+const mountLogin = () => {
   return mount(LoginPage, {
     global: {
       plugins: [Antd],
@@ -61,12 +61,12 @@ function mountLogin() {
       },
     },
   });
-}
+};
 
-async function submitForm(wrapper: ReturnType<typeof mountLogin>) {
+const submitForm = async (wrapper: ReturnType<typeof mountLogin>) => {
   await wrapper.find('form').trigger('submit');
   await flushPromises();
-}
+};
 
 describe('LoginPage', () => {
   beforeEach(() => {

@@ -56,29 +56,29 @@ const modalOpen = ref(false);
 const editing = ref<SourceResponse | null>(null);
 const deleting = ref(false);
 
-function openSource(source: SourceResponse): void {
+const openSource = (source: SourceResponse): void => {
   selected.value = source;
   drawerOpen.value = true;
-}
+};
 
-function openCreate(): void {
+const openCreate = (): void => {
   editing.value = null;
   modalOpen.value = true;
-}
+};
 
-function openEdit(source: SourceResponse): void {
+const openEdit = (source: SourceResponse): void => {
   editing.value = source;
   modalOpen.value = true;
-}
+};
 
-function onSaved(saved: SourceResponse): void {
+const onSaved = (saved: SourceResponse): void => {
   void queryClient.invalidateQueries({ queryKey: ['sources'] });
   if (selected.value?.id === saved.id) {
     selected.value = saved;
   }
-}
+};
 
-async function removeSelected(): Promise<void> {
+const removeSelected = async (): Promise<void> => {
   if (!selected.value || deleting.value) return;
   deleting.value = true;
   try {
@@ -92,26 +92,26 @@ async function removeSelected(): Promise<void> {
   } finally {
     deleting.value = false;
   }
-}
+};
 
-function customRow(record: SourceResponse) {
+const customRow = (record: SourceResponse) => {
   return {
     onClick: () => openSource(record),
     class: 'pf-row-clickable',
   };
-}
+};
 
-function prettyJson(value: unknown): string {
+const prettyJson = (value: unknown): string => {
   try {
     return JSON.stringify(value, null, 2);
   } catch {
     return String(value);
   }
-}
+};
 
-function refresh(): void {
+const refresh = (): void => {
   void query.refetch();
-}
+};
 
 defineExpose({ refresh, openCreate });
 </script>

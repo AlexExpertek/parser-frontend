@@ -86,6 +86,6 @@ export type WsEvent =
 
 export type RunWsMessage = WsSnapshotMessage | WsEvent;
 
-export function isTerminalStatus(status: RunStatus): boolean {
+export const isTerminalStatus = (status: RunStatus): boolean => {
   return status === 'completed' || status === 'failed' || status === 'cancelled';
-}
+};

@@ -19,7 +19,7 @@ const form = reactive({
 const loading = ref(false);
 const errorText = ref('');
 
-async function handleSubmit(): Promise<void> {
+const handleSubmit = async (): Promise<void> => {
   if (loading.value) return;
   loading.value = true;
   errorText.value = '';
@@ -35,7 +35,7 @@ async function handleSubmit(): Promise<void> {
   } finally {
     loading.value = false;
   }
-}
+};
 </script>
 
 <template>

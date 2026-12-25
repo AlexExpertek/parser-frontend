@@ -46,38 +46,38 @@ const route = useRoute();
 const router = useRouter();
 const queryClient = useQueryClient();
 
-function queryString(value: unknown): string {
+const queryString = (value: unknown): string => {
   if (Array.isArray(value)) {
     const first: unknown = value[0];
     return typeof first === 'string' ? first : '';
   }
   return typeof value === 'string' ? value : '';
-}
+};
 
-function queryPositiveInt(value: unknown): number | undefined {
+const queryPositiveInt = (value: unknown): number | undefined => {
   const raw = queryString(value);
   if (!raw) return undefined;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
-}
+};
 
-function normalizeQuery(query: Record<string, unknown>): Record<string, string> {
+const normalizeQuery = (query: Record<string, unknown>): Record<string, string> => {
   const normalized: Record<string, string> = {};
   for (const [key, value] of Object.entries(query)) {
     const text = queryString(value);
     if (text) normalized[key] = text;
   }
   return normalized;
-}
+};
 
-function queryMatches(current: Record<string, unknown>, desired: Record<string, string>): boolean {
+const queryMatches = (current: Record<string, unknown>, desired: Record<string, string>): boolean => {
   const normalized = normalizeQuery(current);
   const keys = new Set([...Object.keys(normalized), ...Object.keys(desired)]);
   for (const key of keys) {
     if ((normalized[key] ?? '') !== (desired[key] ?? '')) return false;
   }
   return true;
-}
+};
 
 const runIdFilter = ref<number | undefined>(
   props.syncUrl ? queryPositiveInt(route.query.run_id) : undefined,
@@ -91,21 +91,21 @@ const page = ref(props.syncUrl ? (queryPositiveInt(route.query.page) ?? 1) : 1);
 
 let searchTimer: number | null = null;
 
-function desiredQuery(): Record<string, string> {
+const desiredQuery = (): Record<string, string> => {
   const query: Record<string, string> = {};
   if (runIdFilter.value) query.run_id = String(runIdFilter.value);
   if (sourceIdFilter.value) query.source_id = String(sourceIdFilter.value);
   if (debouncedSearch.value) query.q = debouncedSearch.value;
   if (page.value > 1) query.page = String(page.value);
   return query;
-}
+};
 
-function pushQuery(): void {
+const pushQuery = (): void => {
   if (!props.syncUrl) return;
   const desired = desiredQuery();
   if (queryMatches(route.query, desired)) return;
   void router.replace({ query: desired });
-}
+};
 
 watch([runIdFilter, sourceIdFilter, debouncedSearch, page], () => {
   pushQuery();
@@ -144,16 +144,16 @@ watch(searchInput, (value) => {
   }, 320);
 });
 
-function applySearchNow(): void {
+const applySearchNow = (): void => {
   if (searchTimer !== null) {
     window.clearTimeout(searchTimer);
     searchTimer = null;
   }
   debouncedSearch.value = searchInput.value.trim();
   page.value = 1;
-}
+};
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   if (searchTimer !== null) {
     window.clearTimeout(searchTimer);
     searchTimer = null;
@@ -163,7 +163,7 @@ function resetFilters(): void {
   searchInput.value = '';
   debouncedSearch.value = '';
   page.value = 1;
-}
+};
 
 onBeforeUnmount(() => {
   if (searchTimer !== null) window.clearTimeout(searchTimer);
@@ -262,7 +262,7 @@ const shownRange = computed(() => {
 
 const exporting = ref<ExportFormat | null>(null);
 
-async function exportProducts(format: ExportFormat): Promise<void> {
+const exportProducts = async (format: ExportFormat): Promise<void> => {
   if (!props.showExport) return;
   exporting.value = format;
   try {
@@ -281,7 +281,7 @@ async function exportProducts(format: ExportFormat): Promise<void> {
   } finally {
     exporting.value = null;
   }
-}
+};
 
 const columns: TableColumnsType<ItemResponse> = [
   { title: 'Наименование', key: 'name', width: 250 },
@@ -296,32 +296,32 @@ const columns: TableColumnsType<ItemResponse> = [
 const drawerOpen = ref(false);
 const selectedItem = ref<ItemResponse | null>(null);
 
-function openItem(item: ItemResponse): void {
+const openItem = (item: ItemResponse): void => {
   selectedItem.value = item;
   drawerOpen.value = true;
-}
+};
 
-function sourceName(sourceId: number): string {
+const sourceName = (sourceId: number): string => {
   return sourceNameMap.value.get(sourceId) ?? `Источник #${sourceId}`;
-}
+};
 
-function customRow(record: ItemResponse) {
+const customRow = (record: ItemResponse) => {
   return {
     onClick: () => openItem(record),
     class: 'pf-row-clickable',
   };
-}
+};
 
-function onPageChange(nextPage: number): void {
+const onPageChange = (nextPage: number): void => {
   page.value = nextPage;
-}
+};
 
-function onItemUpdated(updated: ItemResponse): void {
+const onItemUpdated = (updated: ItemResponse): void => {
   selectedItem.value = updated;
   void queryClient.invalidateQueries({ queryKey: ['industries'] });
   void queryClient.invalidateQueries({ queryKey: ['products'] });
   void queryClient.invalidateQueries({ queryKey: ['task'] });
-}
+};
 </script>
 
 <template>

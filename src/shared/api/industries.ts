@@ -5,24 +5,24 @@ import type {
   IndustryUpdateRequest,
 } from './types';
 
-export async function fetchIndustries(): Promise<IndustryResponse[]> {
+export const fetchIndustries = async (): Promise<IndustryResponse[]> => {
   const response = await api.get<IndustryResponse[]>('/industries');
   return response.data;
-}
+};
 
-export async function createIndustry(payload: IndustryCreateRequest): Promise<IndustryResponse> {
+export const createIndustry = async (payload: IndustryCreateRequest): Promise<IndustryResponse> => {
   const response = await api.post<IndustryResponse>('/industries', payload);
   return response.data;
-}
+};
 
-export async function updateIndustry(
+export const updateIndustry = async (
   industryId: number,
   payload: IndustryUpdateRequest,
-): Promise<IndustryResponse> {
+): Promise<IndustryResponse> => {
   const response = await api.put<IndustryResponse>(`/industries/${industryId}`, payload);
   return response.data;
-}
+};
 
-export async function deleteIndustry(industryId: number): Promise<void> {
+export const deleteIndustry = async (industryId: number): Promise<void> => {
   await api.delete(`/industries/${industryId}`);
-}
+};

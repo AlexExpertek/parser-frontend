@@ -8,41 +8,41 @@ import type {
   SearchSettingsSaveRequest,
 } from './types';
 
-export async function fetchSearchSettings(): Promise<SearchSettingsResponse> {
+export const fetchSearchSettings = async (): Promise<SearchSettingsResponse> => {
   const response = await api.get<SearchSettingsResponse>('/search-settings');
   return response.data;
-}
+};
 
-export async function saveSearchSettings(
+export const saveSearchSettings = async (
   config: SearchConfig,
   comment?: string,
-): Promise<SearchSettingsResponse> {
+): Promise<SearchSettingsResponse> => {
   const payload: SearchSettingsSaveRequest = {
     config,
     comment: comment?.trim() || null,
   };
   const response = await api.put<SearchSettingsResponse>('/search-settings', payload);
   return response.data;
-}
+};
 
-export async function fetchSearchSettingsHistory(
+export const fetchSearchSettingsHistory = async (
   limit = 50,
   offset = 0,
-): Promise<SearchSettingsHistoryResponse> {
+): Promise<SearchSettingsHistoryResponse> => {
   const response = await api.get<SearchSettingsHistoryResponse>('/search-settings/history', {
     params: { limit, offset },
   });
   return response.data;
-}
+};
 
-export async function restoreSearchSettings(version: number): Promise<SearchSettingsResponse> {
+export const restoreSearchSettings = async (version: number): Promise<SearchSettingsResponse> => {
   const response = await api.post<SearchSettingsResponse>(`/search-settings/${version}/restore`);
   return response.data;
-}
+};
 
-export async function previewSearchSettings(
+export const previewSearchSettings = async (
   payload: SearchSettingsPreviewRequest,
-): Promise<SearchSettingsPreviewResponse> {
+): Promise<SearchSettingsPreviewResponse> => {
   const response = await api.post<SearchSettingsPreviewResponse>('/search-settings/preview', payload);
   return response.data;
-}
+};

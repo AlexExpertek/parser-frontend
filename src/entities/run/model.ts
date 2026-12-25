@@ -17,16 +17,16 @@ const STATUS_LABELS: Record<RunStatus, string> = {
   cancelled: 'Отменена',
 };
 
-export function runStatusLabel(status: RunStatus): string {
+export const runStatusLabel = (status: RunStatus): string => {
   return STATUS_LABELS[status];
-}
+};
 
-export function isActiveRunStatus(status: RunStatus): boolean {
+export const isActiveRunStatus = (status: RunStatus): boolean => {
   return status === 'queued' || status === 'running';
-}
+};
 
-export function runTriggerLabel(trigger: string): string {
+export const runTriggerLabel = (trigger: string): string => {
   if (trigger === 'manual') return 'Ручной';
   if (trigger === 'schedule') return 'Расписание';
   return trigger;
-}
+};

@@ -112,7 +112,7 @@ const stubs = {
   'a-checkbox': CheckboxStub,
 };
 
-function mountExplorer() {
+const mountExplorer = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -128,20 +128,20 @@ function mountExplorer() {
       stubs,
     },
   });
-}
+};
 
-async function waitForText(wrapper: ReturnType<typeof mountExplorer>, text: string) {
+const waitForText = async (wrapper: ReturnType<typeof mountExplorer>, text: string) => {
   await flushPromises();
   await vi.waitFor(() => {
     expect(wrapper.text()).toContain(text);
   });
-}
+};
 
-function buttonByText(wrapper: ReturnType<typeof mountExplorer>, text: string) {
+const buttonByText = (wrapper: ReturnType<typeof mountExplorer>, text: string) => {
   const button = wrapper.findAll('button').find((item) => item.text().trim() === text);
   expect(button, `button ${text}`).toBeTruthy();
   return button!;
-}
+};
 
 describe('CompaniesExplorer', () => {
   beforeEach(() => {

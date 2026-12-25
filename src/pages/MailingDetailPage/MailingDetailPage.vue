@@ -57,16 +57,16 @@ const notFound = computed(() => {
 const formOpen = ref(false);
 const deleting = ref(false);
 
-function openEdit(): void {
+const openEdit = (): void => {
   formOpen.value = true;
-}
+};
 
-async function onSaved(saved: MailingDetailResponse): Promise<void> {
+const onSaved = async (saved: MailingDetailResponse): Promise<void> => {
   await queryClient.invalidateQueries({ queryKey: ['mailings'] });
   await queryClient.invalidateQueries({ queryKey: ['mailing', saved.id] });
-}
+};
 
-async function remove(): Promise<void> {
+const remove = async (): Promise<void> => {
   if (!mailing.value || deleting.value) return;
   deleting.value = true;
   try {
@@ -79,7 +79,7 @@ async function remove(): Promise<void> {
   } finally {
     deleting.value = false;
   }
-}
+};
 </script>
 
 <template>

@@ -66,11 +66,11 @@ watch(
   },
 );
 
-function logout(): void {
+const logout = (): void => {
   auth.logout();
   message.success('Вы вышли из системы');
   void router.push({ name: 'login' });
-}
+};
 </script>
 
 <template>

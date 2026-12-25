@@ -98,7 +98,7 @@ const cancelMutation = useMutation({
   },
 });
 
-async function exportTask(format: ExportFormat): Promise<void> {
+const exportTask = async (format: ExportFormat): Promise<void> => {
   exporting.value = format;
   try {
     await downloadRunExport(taskId.value, format);
@@ -108,15 +108,15 @@ async function exportTask(format: ExportFormat): Promise<void> {
   } finally {
     exporting.value = null;
   }
-}
+};
 
-function goBack(): void {
+const goBack = (): void => {
   void router.push({ name: 'tasks' });
-}
+};
 
-function refreshAll(): void {
+const refreshAll = (): void => {
   void runQuery.refetch();
-}
+};
 </script>
 
 <template>

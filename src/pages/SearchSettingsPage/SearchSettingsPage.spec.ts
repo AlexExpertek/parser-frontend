@@ -85,10 +85,10 @@ const baseConfig: SearchConfig = {
   boost_weight: 1,
 };
 
-function makeSetting(
+const makeSetting = (
   version: number,
   overrides: Partial<SearchSettingsResponse> = {},
-): SearchSettingsResponse {
+): SearchSettingsResponse => {
   return {
     id: version,
     version,
@@ -107,7 +107,7 @@ function makeSetting(
     is_active: false,
     ...overrides,
   };
-}
+};
 
 const stubs = {
   SearchSettingsEditor: EditorStub,
@@ -123,7 +123,7 @@ const stubs = {
   'a-drawer': DrawerStub,
 };
 
-function mountPage() {
+const mountPage = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -138,20 +138,20 @@ function mountPage() {
       stubs,
     },
   });
-}
+};
 
-async function waitForText(wrapper: ReturnType<typeof mountPage>, text: string) {
+const waitForText = async (wrapper: ReturnType<typeof mountPage>, text: string) => {
   await flushPromises();
   await vi.waitFor(() => {
     expect(wrapper.text()).toContain(text);
   });
-}
+};
 
-function buttonByText(wrapper: ReturnType<typeof mountPage>, text: string) {
+const buttonByText = (wrapper: ReturnType<typeof mountPage>, text: string) => {
   const button = wrapper.findAll('button').find((item) => item.text().trim() === text);
   expect(button, `button ${text}`).toBeTruthy();
   return button!;
-}
+};
 
 describe('SearchSettingsPage', () => {
   const v1 = makeSetting(1, { comment: 'Начальная версия', is_active: true });

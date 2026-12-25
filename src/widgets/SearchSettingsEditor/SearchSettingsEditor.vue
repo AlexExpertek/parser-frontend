@@ -6,78 +6,78 @@ import type { SearchConfig, WeightedPhrase } from '@/shared/api/types';
 
 const model = defineModel<SearchConfig>({ required: true });
 
-function update(patch: Partial<SearchConfig>): void {
+const update = (patch: Partial<SearchConfig>): void => {
   model.value = { ...model.value, ...patch };
-}
+};
 
-function toStringList(value: unknown): string[] {
+const toStringList = (value: unknown): string[] => {
   if (!Array.isArray(value)) return [];
   return value.map((item) => String(item).trim()).filter(Boolean);
-}
+};
 
-function setTerms(field: 'material_terms' | 'product_terms', value: unknown): void {
+const setTerms = (field: 'material_terms' | 'product_terms', value: unknown): void => {
   update({ [field]: toStringList(value) });
-}
+};
 
-function setMaterialTerms(value: unknown): void {
+const setMaterialTerms = (value: unknown): void => {
   setTerms('material_terms', value);
-}
+};
 
-function setProductTerms(value: unknown): void {
+const setProductTerms = (value: unknown): void => {
   setTerms('product_terms', value);
-}
+};
 
 const boostText = computed(() => (model.value.boost_terms ?? []).join('\n'));
 
-function setBoostTermsFromText(value: string): void {
+const setBoostTermsFromText = (value: string): void => {
   const terms = String(value ?? '')
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
   update({ boost_terms: terms });
-}
+};
 
-function setPhrase(index: number, patch: Partial<WeightedPhrase>): void {
+const setPhrase = (index: number, patch: Partial<WeightedPhrase>): void => {
   const list = (model.value.priority_phrases ?? []).map((phrase, i) =>
     i === index ? { ...phrase, ...patch } : phrase,
   );
   update({ priority_phrases: list });
-}
+};
 
-function setPhraseTerm(index: number, value: unknown): void {
+const setPhraseTerm = (index: number, value: unknown): void => {
   setPhrase(index, { term: String(value ?? '') });
-}
+};
 
-function setPhraseWeight(index: number, value: unknown): void {
+const setPhraseWeight = (index: number, value: unknown): void => {
   const parsed = Number(value);
   setPhrase(index, { weight: Number.isFinite(parsed) && parsed > 0 ? parsed : 1 });
-}
+};
 
-function addPhrase(): void {
+const addPhrase = (): void => {
   update({
     priority_phrases: [...(model.value.priority_phrases ?? []), { term: '', weight: 10 }],
   });
-}
+};
 
-function removePhrase(index: number): void {
+const removePhrase = (index: number): void => {
   update({
     priority_phrases: (model.value.priority_phrases ?? []).filter((_, i) => i !== index),
   });
-}
+};
 
-function setNumberField(field: 'material_product_weight' | 'boost_weight', value: unknown): void {
+const setNumberField = (field: 'material_product_weight' | 'boost_weight', value: unknown): void => {
   const parsed = Number(value);
   const fallback = field === 'boost_weight' ? 1 : 4;
   update({ [field]: Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback });
-}
+};
 
-function setMaterialWeight(value: unknown): void {
+const setMaterialWeight = (value: unknown): void => {
   setNumberField('material_product_weight', value);
-}
+};
 
-function setBoostWeight(value: unknown): void {
+const setBoostWeight = (value: unknown): void => {
   setNumberField('boost_weight', value);
-}
+};
 </script>
 
 <template>

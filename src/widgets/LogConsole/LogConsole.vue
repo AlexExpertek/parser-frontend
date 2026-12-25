@@ -29,22 +29,22 @@ const connectionMeta = computed(() => {
   }
 });
 
-function scrollToBottom(): void {
+const scrollToBottom = (): void => {
   const el = bodyRef.value;
   if (!el) return;
   el.scrollTop = el.scrollHeight;
-}
+};
 
-function onScroll(): void {
+const onScroll = (): void => {
   const el = bodyRef.value;
   if (!el) return;
   autoScroll.value = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
-}
+};
 
-function jumpToBottom(): void {
+const jumpToBottom = (): void => {
   autoScroll.value = true;
   scrollToBottom();
-}
+};
 
 watch(
   () => props.logs.length,

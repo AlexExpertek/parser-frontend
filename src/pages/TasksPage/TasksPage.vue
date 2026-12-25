@@ -76,9 +76,9 @@ const launchMutation = useMutation({
 
 const launching = computed(() => launchMutation.isPending.value);
 
-function startParsing(): void {
+const startParsing = (): void => {
   launchMutation.mutate();
-}
+};
 
 // --- Запуск со своим словарём (снимок только для этого запуска) ---
 
@@ -102,12 +102,12 @@ watch(
   { immediate: true },
 );
 
-function openOverrideModal(): void {
+const openOverrideModal = (): void => {
   overrideReady.value = false;
   overrideConfig.value = emptySearchConfig();
   overrideOpen.value = true;
   void settingsQuery.refetch();
-}
+};
 
 const overrideMutation = useMutation({
   mutationFn: (config: SearchConfig) => createRun({ search_config: config }),
@@ -124,14 +124,14 @@ const overrideMutation = useMutation({
 
 const overrideLaunching = computed(() => overrideMutation.isPending.value);
 
-function startOverride(): void {
+const startOverride = (): void => {
   const normalized = normalizeSearchConfig(overrideConfig.value);
   if (!hasSearchRules(normalized)) {
     message.warning('Укажите хотя бы одну приоритетную фразу или заполните материал и продукцию');
     return;
   }
   overrideMutation.mutate(normalized);
-}
+};
 
 // --- Поиск компаний через Checko (задача company_search) ---
 
@@ -167,7 +167,7 @@ const companyUseProductCenter = ref(true);
 const companyUseProizvoditel = ref(true);
 const companyUseGoogle = ref(false);
 
-function applyStoredCompanySearch(): void {
+const applyStoredCompanySearch = (): void => {
   try {
     const raw = localStorage.getItem(COMPANY_SEARCH_STATE_KEY);
     if (!raw) return;
@@ -191,9 +191,9 @@ function applyStoredCompanySearch(): void {
   } catch {
     // ignore invalid stored state
   }
-}
+};
 
-function saveCompanySearchState(): void {
+const saveCompanySearchState = (): void => {
   try {
     const state: StoredCompanySearch = {
       okved: companyOkved.value,
@@ -209,9 +209,9 @@ function saveCompanySearchState(): void {
   } catch {
     // localStorage unavailable
   }
-}
+};
 
-function openCompanyModal(): void {
+const openCompanyModal = (): void => {
   companyOkved.value = DEFAULT_COMPANY_OKVED;
   companyKeywords.value = DEFAULT_COMPANY_KEYWORDS;
   companyRegions.value = [...ALL_REGION_CODES];
@@ -222,7 +222,7 @@ function openCompanyModal(): void {
   companyUseGoogle.value = false;
   applyStoredCompanySearch();
   companyOpen.value = true;
-}
+};
 
 const allRegionsSelected = computed(
   () =>
@@ -231,12 +231,12 @@ const allRegionsSelected = computed(
 );
 const regionMaxTags = computed(() => (allRegionsSelected.value ? 0 : 4));
 
-function formatRegionsPlaceholder(omittedValues: unknown[]): string {
+const formatRegionsPlaceholder = (omittedValues: unknown[]): string => {
   if (allRegionsSelected.value) return 'Все регионы (РФ)';
   return `ещё ${omittedValues.length}`;
-}
+};
 
-function regionsForPayload(): string[] {
+const regionsForPayload = (): string[] => {
   if (
     companyRegions.value.length === 0 ||
     companyRegions.value.length === ALL_REGION_CODES.length
@@ -244,14 +244,14 @@ function regionsForPayload(): string[] {
     return [];
   }
   return [...companyRegions.value];
-}
+};
 
-function parseCodes(value: string): string[] {
+const parseCodes = (value: string): string[] => {
   return value
     .split(/[\r\n,;]+/)
     .map((item) => item.trim())
     .filter(Boolean);
-}
+};
 
 const companyMutation = useMutation({
   mutationFn: (payload: {
@@ -284,7 +284,7 @@ const companyMutation = useMutation({
 
 const companyLaunching = computed(() => companyMutation.isPending.value);
 
-function startCompanySearch(): void {
+const startCompanySearch = (): void => {
   const providers: CompanySearchProvider[] = [];
   if (companyUseChecko.value) providers.push('checko');
   if (companyUseProductCenter.value) providers.push('productcenter');
@@ -318,15 +318,15 @@ function startCompanySearch(): void {
     regions: regionCodes,
     activeOnly: companyActiveOnly.value,
   });
-}
+};
 
-function openTask(id: number): void {
+const openTask = (id: number): void => {
   void router.push({ name: 'task-detail', params: { id } });
-}
+};
 
-function onPageChange(nextPage: number): void {
+const onPageChange = (nextPage: number): void => {
   page.value = nextPage;
-}
+};
 </script>
 
 <template>

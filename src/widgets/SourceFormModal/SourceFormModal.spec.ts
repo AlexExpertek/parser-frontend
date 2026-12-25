@@ -67,32 +67,32 @@ const stubs = {
   'a-button': ButtonStub,
 };
 
-function mountModal(source: SourceResponse | null = null) {
+const mountModal = (source: SourceResponse | null = null) => {
   return mount(SourceFormModal, {
     props: { open: true, source },
     global: { stubs },
   });
-}
+};
 
-function buttonByText(wrapper: ReturnType<typeof mountModal>, text: string) {
+const buttonByText = (wrapper: ReturnType<typeof mountModal>, text: string) => {
   const button = wrapper.findAll('button').find((item) => item.text().trim() === text);
   expect(button, `button ${text}`).toBeTruthy();
   return button!;
-}
+};
 
-function inputByPlaceholder(wrapper: ReturnType<typeof mountModal>, placeholder: string) {
+const inputByPlaceholder = (wrapper: ReturnType<typeof mountModal>, placeholder: string) => {
   const input = wrapper.find(`input[placeholder="${placeholder}"]`);
   expect(input.exists(), `input ${placeholder}`).toBe(true);
   return input;
-}
+};
 
-function jsonTextareas(wrapper: ReturnType<typeof mountModal>) {
+const jsonTextareas = (wrapper: ReturnType<typeof mountModal>) => {
   const areas = wrapper
     .findAll('textarea')
     .filter((item) => item.attributes('placeholder') === '{}');
   expect(areas).toHaveLength(2);
   return { selectors: areas[0]!, auth: areas[1]! };
-}
+};
 
 describe('SourceFormModal', () => {
   beforeEach(() => {

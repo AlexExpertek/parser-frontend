@@ -2,18 +2,18 @@ import type { SourceMode } from '@/shared/api/types';
 
 export const SOURCE_MODES: SourceMode[] = ['auto', 'http', 'browser'];
 
-export function parseSourceLines(value: string): string[] {
+export const parseSourceLines = (value: string): string[] => {
   return value
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-}
+};
 
-export function formatSourceLines(values: string[]): string {
+export const formatSourceLines = (values: string[]): string => {
   return values.join('\n');
-}
+};
 
-export function parseSourceJsonObject(value: string, label: string): Record<string, unknown> {
+export const parseSourceJsonObject = (value: string, label: string): Record<string, unknown> => {
   const trimmed = value.trim();
   if (!trimmed) return {};
   let parsed: unknown;
@@ -26,8 +26,8 @@ export function parseSourceJsonObject(value: string, label: string): Record<stri
     throw new Error(`${label}: ожидается JSON-объект вида {...}`);
   }
   return parsed as Record<string, unknown>;
-}
+};
 
-export function formatSourceJson(value: Record<string, unknown>): string {
+export const formatSourceJson = (value: Record<string, unknown>): string => {
   return Object.keys(value).length > 0 ? JSON.stringify(value, null, 2) : '{}';
-}
+};

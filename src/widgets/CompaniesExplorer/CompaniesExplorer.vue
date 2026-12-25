@@ -110,27 +110,27 @@ const drawerOpen = ref(false);
 const enriching = ref(false);
 const sourceCreating = ref(false);
 
-function openCompany(company: CompanyResponse): void {
+const openCompany = (company: CompanyResponse): void => {
   selected.value = company;
   drawerOpen.value = true;
-}
+};
 
-function customRow(record: CompanyResponse) {
+const customRow = (record: CompanyResponse) => {
   return {
     onClick: () => openCompany(record),
     class: 'pf-row-clickable',
   };
-}
+};
 
-function onPageChange(next: number): void {
+const onPageChange = (next: number): void => {
   page.value = next;
-}
+};
 
-function refresh(): void {
+const refresh = (): void => {
   void query.refetch();
-}
+};
 
-async function enrichSelected(): Promise<void> {
+const enrichSelected = async (): Promise<void> => {
   if (!selected.value || enriching.value) return;
   enriching.value = true;
   try {
@@ -143,9 +143,9 @@ async function enrichSelected(): Promise<void> {
   } finally {
     enriching.value = false;
   }
-}
+};
 
-async function createSource(): Promise<void> {
+const createSource = async (): Promise<void> => {
   if (!selected.value || sourceCreating.value) return;
   sourceCreating.value = true;
   try {
@@ -158,19 +158,19 @@ async function createSource(): Promise<void> {
   } finally {
     sourceCreating.value = false;
   }
-}
+};
 
-function openSources(): void {
+const openSources = (): void => {
   void router.push({ name: 'sources' });
-}
+};
 
-function providerLabel(provider: string): string {
+const providerLabel = (provider: string): string => {
   if (provider === 'checko') return 'Чекко';
   if (provider === 'productcenter') return 'ProductCenter';
   if (provider === 'proizvoditel_rf') return 'Производитель.рф';
   if (provider === 'google') return 'Google';
   return provider;
-}
+};
 
 defineExpose({ refresh });
 </script>

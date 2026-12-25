@@ -92,7 +92,7 @@ const stubs = {
   'a-switch': SwitchStub,
 };
 
-function mountSources() {
+const mountSources = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -107,20 +107,20 @@ function mountSources() {
       stubs,
     },
   });
-}
+};
 
-async function waitForText(wrapper: ReturnType<typeof mountSources>, text: string) {
+const waitForText = async (wrapper: ReturnType<typeof mountSources>, text: string) => {
   await flushPromises();
   await vi.waitFor(() => {
     expect(wrapper.text()).toContain(text);
   });
-}
+};
 
-function buttonByText(wrapper: ReturnType<typeof mountSources>, text: string) {
+const buttonByText = (wrapper: ReturnType<typeof mountSources>, text: string) => {
   const button = wrapper.findAll('button').find((item) => item.text().trim() === text);
   expect(button, `button ${text}`).toBeTruthy();
   return button!;
-}
+};
 
 describe('SourcesTable', () => {
   beforeEach(() => {

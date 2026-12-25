@@ -34,22 +34,22 @@ const columns: TableColumnsType<RunResponse> = [
 
 const showSkeleton = computed(() => props.loading && props.tasks.length === 0);
 
-function durationOf(task: RunResponse): string {
+const durationOf = (task: RunResponse): string => {
   if (!task.started_at) return '—';
   const end = task.finished_at ?? (task.status === 'running' ? undefined : null);
   return formatDuration(task.started_at, end ?? null);
-}
+};
 
-function customRow(record: RunResponse) {
+const customRow = (record: RunResponse) => {
   return {
     onClick: () => emit('open', record.id),
     class: 'pf-row-clickable',
   };
-}
+};
 
-function onPageChange(page: number): void {
+const onPageChange = (page: number): void => {
   emit('update:page', page);
-}
+};
 </script>
 
 <template>
