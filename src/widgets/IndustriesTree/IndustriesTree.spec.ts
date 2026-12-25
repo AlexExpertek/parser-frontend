@@ -86,6 +86,7 @@ const stubs = {
   'a-modal': ModalStub,
   'a-popconfirm': PopconfirmStub,
   'a-skeleton': SkeletonStub,
+  'a-tooltip': { template: '<span><slot /></span>' },
 };
 
 const mountTree = (props: { selectedId?: number } = {}) => {
@@ -114,7 +115,11 @@ const buttonByTitle = (
   rootElement: ReturnType<typeof rowByText>,
   title: string,
 ) => {
-  return rootElement?.findAll('button').find((button) => button.attributes('title') === title);
+  return rootElement
+    ?.findAll('button')
+    .find(
+      (button) => button.attributes('aria-label') === title || button.attributes('title') === title,
+    );
 };
 
 const waitForText = async (wrapper: ReturnType<typeof mountTree>, text: string) => {

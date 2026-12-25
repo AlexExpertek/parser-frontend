@@ -48,6 +48,25 @@ const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const mobileOpen = ref(false);
+const desktopCollapsed = ref(false);
+
+const isMobileViewport = (): boolean => window.matchMedia('(max-width: 900px)').matches;
+
+const closeSidebar = (): void => {
+  if (isMobileViewport()) {
+    mobileOpen.value = false;
+  } else {
+    desktopCollapsed.value = true;
+  }
+};
+
+const openSidebar = (): void => {
+  if (isMobileViewport()) {
+    mobileOpen.value = true;
+  } else {
+    desktopCollapsed.value = false;
+  }
+};
 
 const visibleNavItems = computed(() =>
   navItems.filter((item) => !item.superadminOnly || auth.isSuperadmin),
@@ -91,7 +110,7 @@ const logout = (): void => {
 </script>
 
 <template>
-  <div class="pf-layout">
+  <div class="pf-layout" :class="{ 'pf-layout--sidebar-collapsed': desktopCollapsed }">
     <aside class="pf-sidebar" :class="{ 'pf-sidebar--open': mobileOpen }">
       <div class="pf-sidebar__brand">
         <div class="pf-sidebar__brand-text">
@@ -100,8 +119,9 @@ const logout = (): void => {
         <button
           type="button"
           class="pf-sidebar__close"
+          title="Скрыть меню"
           aria-label="Закрыть меню"
-          @click="mobileOpen = false"
+          @click="closeSidebar"
         >
           <CloseOutlined />
         </button>
@@ -119,6 +139,17 @@ const logout = (): void => {
           <span>{{ item.label }}</span>
         </router-link>
       </nav>
+
+      <button
+        type="button"
+        class="pf-sidebar__collapse"
+        title="Скрыть меню"
+        aria-label="Закрыть меню"
+        @click="closeSidebar"
+      >
+        <CloseOutlined class="pf-sidebar__link-icon" />
+        <span>Скрыть меню</span>
+      </button>
     </aside>
 
     <div v-if="mobileOpen" class="pf-layout__scrim" @click="mobileOpen = false" />
@@ -129,7 +160,7 @@ const logout = (): void => {
           type="button"
           class="pf-topbar__menu"
           aria-label="Открыть меню"
-          @click="mobileOpen = true"
+          @click="openSidebar"
         >
           <MenuOutlined />
         </button>
@@ -206,13 +237,25 @@ const logout = (): void => {
 }
 
 .pf-sidebar__close {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
   margin-left: auto;
+  padding: 0;
   border: none;
+  border-radius: 8px;
   background: transparent;
   color: var(--pf-sidebar-text);
   cursor: pointer;
-  font-size: 16px;
+  font-size: 15px;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
 }
 
 .pf-sidebar__section-label {
@@ -257,6 +300,30 @@ const logout = (): void => {
 .pf-sidebar__link-icon {
   font-size: 16px;
   opacity: 0.95;
+}
+
+.pf-sidebar__collapse {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  margin-top: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--pf-sidebar-border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--pf-sidebar-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
 }
 
 .pf-layout__main {
@@ -356,6 +423,16 @@ const logout = (): void => {
   display: none;
 }
 
+@media (min-width: 901px) {
+  .pf-layout--sidebar-collapsed .pf-sidebar {
+    display: none;
+  }
+
+  .pf-layout--sidebar-collapsed .pf-topbar__menu {
+    display: inline-flex;
+  }
+}
+
 @media (max-width: 900px) {
   .pf-sidebar {
     position: fixed;
@@ -368,10 +445,6 @@ const logout = (): void => {
     &--open {
       transform: translateX(0);
     }
-  }
-
-  .pf-sidebar__close {
-    display: inline-flex;
   }
 
   .pf-layout__scrim {

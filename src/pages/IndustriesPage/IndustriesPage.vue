@@ -101,8 +101,8 @@ const selectIndustry = (node: IndustryResponse | null): void => {
 <style scoped lang="scss">
 .pf-spheres {
   display: grid;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
+  gap: 12px;
   align-items: start;
 }
 

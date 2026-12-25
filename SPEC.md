@@ -2,7 +2,7 @@
 
 **Дата обновления:** 25.12.2026  
 **Репозиторий:** `parser-frontend` (`U:\projects\parser\parser-frontend`), ветка `feature/frontend-mvp`  
-**Статус:** SPA-админка реализована, интегрирована с реальным backend (`parser-backend`: FastAPI + PostgreSQL + Redis/ARQ + WebSocket). Моковые данные из фронтенда удалены.
+**Статус:** SPA-админка реализована, интегрирована с реальным backend (`parser-backend`: FastAPI + PostgreSQL + Redis/ARQ + WebSocket). Моковые данные из фронтенда удалены. Реализованы рассылки, роли `admin`/`superadmin`, refresh-авторизация и страница мониторинга для суперадмина.
 
 > Backend — источник истины по API, схемам и поведению (`../parser-backend/SPEC.md`).
 > Изменения backend — только по отдельной договорённости.
@@ -13,7 +13,8 @@
 
 Рабочее место администратора для веб-парсера Ступинского Торгового дома (СТД):
 запуск обхода сайтов, наблюдение за задачами в реальном времени, просмотр найденных
-товаров/страниц с контактами и характеристиками, просмотр источников, экспорт CSV/XLSX.
+товаров/страниц с контактами и характеристиками, источники, компании, сферы, рассылки,
+экспорт CSV/XLSX. Суперадмин дополнительно видит логи задач в карточке и страницу «Мониторинг».
 
 ---
 
@@ -37,34 +38,38 @@
 
 | Маршрут | Страница | Доступ | Назначение |
 |---|---|---|---|
-| `/login` | LoginPage | публичная | Вход по `username/password`, получение JWT, редирект на `/tasks` |
+| `/login` | LoginPage | публичная | Вход по `username/password`, галочка «Сохранить вход» (refresh-cookie), редирект на `/tasks` или `redirect` |
 | `/` | — | защищённый | Редирект на `/tasks` |
 | `/tasks` | TasksPage | защищённая | Список задач (обход и поиск компаний), статусы, запуск парсера и поиска компаний, пагинация |
-| `/tasks/:id` | TaskDetailPage | защищённая | Карточка задачи: статус/прогресс/этап, отмена, результаты: товары задачи (обход) или компании (поиск компаний); экспорт CSV/XLSX для обхода |
+| `/tasks/:id` | TaskDetailPage | защищённая | Карточка задачи: статус/прогресс/этап, отмена, результаты: товары задачи (обход) или компании (поиск компаний), экспорт CSV/XLSX для обхода; вкладка «Логи» (история + live WebSocket) — только для `superadmin` |
 | `/companies` | CompaniesPage | защищённая | Компании из Checko, ProductCenter, Производитель.рф и Google: список, фильтры, карточка, загрузка контактов, создание источника |
 | `/industries` | IndustriesPage | защищённая | Сферы: дерево «сфера → подкатегории» и товары выбранной сферы (с учётом подкатегорий), создание/редактирование/удаление |
+| `/mailings` | MailingsPage | защищённая | Список рассылок: поиск, фильтры (статус, контент, автор, даты), сортировка по колонкам, пагинация, создание рассылки |
+| `/mailings/:id` | MailingDetailPage | защищённая | Карточка рассылки: получатели, счётчики, товары, компании, логи; редактирование/удаление только черновиков |
 | `/products` | ProductsPage | защищённая | Все товары: фильтры `run_id`, `source_id`, поиск `q`, серверная пагинация, колонка «Сферы», drawer товара с выбором сфер, экспорт CSV/XLSX |
 | `/sources` | SourcesPage | защищённая | Источники: список, добавление, редактирование, удаление, параметры |
-| `/search-settings` | SearchSettingsPage | защищённая (админ) | Глобальный словарь поиска: фразы/веса, материал, продукция, boost-термины, предпросмотр, история версий |
+| `/search-settings` | SearchSettingsPage | защищённая | Глобальный словарь поиска: фразы/веса, материал, продукция, boost-термины, предпросмотр, история версий |
+| `/monitoring` | MonitoringPage | защищённая, только `superadmin` | Мониторинг: статус системы/очереди, активные задачи, статистика за 24ч/7д, ошибки из логов, объёмы данных, источники без товаров; ручное обновление |
 | `*` | NotFoundPage | публичная | 404 со ссылкой на `/tasks` |
 
 Все защищённые страницы обёрнуты в `AppLayout` (сайдбар, шапка, пользователь, тема, выход).
 
 ### 3.1. AppLayout
 
-- Меню: **Задачи** (`/tasks`), **Компании** (`/companies`), **Сферы** (`/industries`), **Источники** (`/sources`), **Настройки поиска** (`/search-settings`). Страница `/products` скрыта из меню, но маршрут и сама страница сохранены.
-- Шапка: название раздела, переключатель темы, пользователь (`GET /auth/me`, `username`), выход (`auth.logout()` → `/login`).
+- Меню: **Задачи** (`/tasks`), **Компании** (`/companies`), **Сферы** (`/industries`), **Рассылки** (`/mailings`), **Источники** (`/sources`), **Настройки поиска** (`/search-settings`), **Мониторинг** (`/monitoring`) — в самом низу меню и только для `superadmin`. Страница `/products` скрыта из меню, но маршрут и сама страница сохранены.
+- Шапка: название раздела, переключатель темы, пользователь (`GET /auth/me`: `username`, `role` — подпись «суперадминистратор» / «администратор»), выход (`auth.logout()` вызывает `POST /auth/logout`, очищает состояние и ведёт на `/login`).
 - Мобильный режим: сайдбар открывается кнопкой-меню, закрывается по оверлею/переходу.
-- Будущие разделы (RAG, Битрикс24, рассылка, планировщик) и health-индикатор не добавляются.
+- Будущие разделы (RAG, реальный Битрикс24, планировщик) и health-индикатор не добавляются.
 
 ### 3.2. LoginPage (`/login`)
 
-- Карточка входа с формой `username`/`password` (Ant Design Vue Form, валидация, состояние загрузки).
-- `POST /auth/login` → `access_token` сохраняется в `sessionStorage` (`pf_token`) через Pinia auth-store; затем `GET /auth/me`.
+- Карточка входа с формой `username`/`password` (Ant Design Vue Form, валидация, состояние загрузки), переключатель темы, сообщение об успешном входе — «Добро пожаловать».
+- Галочка **«Сохранить вход»** под полем пароля (выровнена по левому краю). `POST /auth/login` отправляет `{username, password, remember}`.
+- Access-JWT сохраняется в `sessionStorage` (`pf_token`) через Pinia auth-store; затем `GET /auth/me` (получает `role`).
+- При `remember=true` backend выставляет HttpOnly-cookie `pf_refresh_token`; фронт ставит только флаг `pf_remember_session=1` в `localStorage` для попытки восстановления сессии. Пароль/логин в `localStorage` не хранятся; старый ключ `pf_remembered_login` принудительно удаляется при запуске приложения.
+- При `remember=false` refresh-cookie и флаг очищаются — сессия живёт только в `sessionStorage` вкладки.
 - Переход на `redirect` из query (если безопасный локальный путь) или на `/tasks`; ошибка 401 выводится в `a-alert`.
-- Если пользователь уже авторизован — редирект на `/tasks`.
-- Переключатель темы доступен и на странице входа.
-- На странице показан блок «Доступ администратора» (`admin / admin` по умолчанию backend).
+- Если пользователь уже авторизован (или сессия восстановлена через refresh-cookie) — редирект на `/tasks`.
 
 ### 3.3. TasksPage (`/tasks`)
 
@@ -80,8 +85,9 @@
 
 - Ссылка «К списку задач», заголовок `Задача #ID`, дата создания, `StatusBadge`, кнопка обновления, **«Отменить»** (Popconfirm; `POST /runs/{id}/cancel`, активна для `queued`/`running` и если отмена ещё не запрошена), **«Экспорт CSV» / «Экспорт XLSX»** (`GET /runs/{id}/export`; только для задач обхода).
 - `TaskProgress`: этап/текущий источник (из WS `stage`), progress bar, 4 показателя (для `crawl`: страницы, товары, ошибки, время; для `company_search`: шаги поиска, компании, ошибки, время), метаданные (создана/запущена/завершена/триггер/запрошена отмена), `a-alert` при `error_message`.
-- Раздел результатов (без логов): для `crawl` — **«Товары задачи»** (`ProductsExplorer` с `run_id = id`, без фильтра по задаче и без кнопок экспорта); для `company_search` — **«Компании»** (`CompaniesExplorer` с `run_id = id`). Раздел «Логи» из карточки задачи убран.
-- WebSocket `ws://127.0.0.1:8000/ws/runs/{id}?token=<JWT>`: `snapshot` при подключении, `status`/`result`/`stage`/`progress`/`error`; reconnect с экспоненциальным backoff; коды `4401` (выход на логин) и `4404` (ошибка, без бесконечного reconnect); после терминального статуса — инвалидация кэша задач/товаров.
+- **Логи (только `superadmin`):** вкладки «Логи» (активна по умолчанию) и результаты — «Товары задачи» / «Компании»; вкладка «Логи» показывает `LogConsole` со счётчиком, историю из `GET /runs/{id}/logs?limit=200` (`logsQuery` включён только при `isSuperadmin`) и live-обновления из WebSocket. Кнопка обновления дополнительно перезапрашивает логи. Обычный `admin` вкладок не видит: отображается только блок результатов, запрос `/runs/{id}/logs` с фронта не выполняется.
+- Результаты: для `crawl` — **«Товары задачи»** (`ProductsExplorer` с `run_id = id`, без фильтра по задаче и без кнопок экспорта); для `company_search` — **«Компании»** (`CompaniesExplorer` с `run_id = id`).
+- WebSocket `ws://127.0.0.1:8000/ws/runs/{id}?token=<JWT>`: `snapshot` при подключении, `status`/`result`/`stage`/`progress`/`error`/`log`; reconnect с экспоненциальным backoff; коды `4401` (выход на логин) и `4404` (ошибка, без бесконечного reconnect); после терминального статуса — инвалидация кэша задач/товаров. Backend не фильтрует логи по роли в WebSocket — скрытие логов для `admin` реализовано только в UI.
 - Состояния: `ContentSkeleton`, 404 («Задача не найдена»), ошибка сети, пустые товары/компании.
 
 ### 3.5. ProductsPage (`/products`)
@@ -89,12 +95,12 @@
 - `ProductsExplorer` с `sync-url`:
   - фильтры: задача (`run_id`, select из `GET /runs`), источник (`source_id`, select из `GET /sources`), поиск `q` (debounce 320 мс; backend ищет по name/description/article/email/url), «Сбросить»;
   - фильтры и страница синхронизируются с URL query: `run_id`, `source_id`, `q`, `page` (ссылка воспроизводит выборку, работает назад/вперёд);
-  - таблица: наименование (иконка, имя в 2 строки, ID товара и задача), артикул, контакты, источник, ключевые слова тегами (+N), **сферы** тегами (+N), скоринг, дата; пагинация по 50, «Показано X–Y из N», обновление;
+  - таблица: наименование (иконка, имя в 2 строки, ID товара и задача), артикул, контакты, источник, ключевые слова тегами (+N), **сферы** тегами (+N), дата; пагинация по 50, «Показано X–Y из N», обновление;
   - экспорт **CSV/XLSX** по текущим фильтрам: `GET /items/export?run_id=&source_id=&q=&industry_id=&format=` (axios `responseType: 'blob'`, Bearer, имя файла из `Content-Disposition`); кнопки показывают loading и неактивны без данных;
   - prop `industryId` (используется на странице «Сферы»): фиксирует фильтр по сфере, сбрасывает страницу при смене сферы, меняет пустое состояние на «У сферы пока нет товаров» (если нет активных фильтров), на странице сфер фильтр задач скрыт (`showRunFilter=false`);
   - состояния: `TableSkeleton`, `Spin`-оверлей при смене фильтров/страницы, `EmptyState` с кнопкой сброса, `ErrorState`.
-- `ProductDrawer`: название, артикул, скоринг, ссылка на страницу источника (`target="_blank" rel="noopener noreferrer"`), источник, дата, **блок «Сферы»** — мультивыбор сфер (плоские пути `Родитель / Ребёнок`), сохранение изменений через `PUT /items/{id}/industries` с очередью последовательных запросов (быстрые изменения не теряются), уведомления об успехе/ошибке; контакты (`mailto:`/`tel:`), характеристики key/value, ключевые слова, служебные ID/задача/страница/URL. Полное описание страницы в карточке не выводится — оно хранится в backend и используется только поиском. Ширина drawer'а — `min(580px, 100vw)`.
-- **Скоринг:** backend возвращает взвешенные баллы (не проценты); UI показывает числа как `Скоринг, б.` / `Скоринг N б.` (`formatScore` без `%`).
+- `ProductDrawer`: название, артикул, ссылка на страницу источника (`target="_blank" rel="noopener noreferrer"`), источник, дата, **блок «Сферы»** — мультивыбор сфер (плоские пути `Родитель / Ребёнок`), сохранение изменений через `PUT /items/{id}/industries` с очередью последовательных запросов (быстрые изменения не теряются), уведомления об успехе/ошибке; контакты (`mailto:`/`tel:`), характеристики key/value, ключевые слова, служебные ID/задача/страница/URL. Полное описание страницы в карточке не выводится — оно хранится в backend и используется только поиском. Ширина drawer'а — `min(580px, 100vw)`.
+- **Скоринг:** backend по-прежнему возвращает `score` (взвешенные баллы, не процент) и отдаёт его в API/экспорте, но в UI скоринг не отображается: удалён из таблицы товаров, карточки товара, выбора товаров для рассылки и предпросмотра настроек поиска (`ScoreBadge` в интерфейсе не используется).
 
 ### 3.6. SearchSettingsPage (`/search-settings`)
 
@@ -105,7 +111,7 @@
   - **Приоритетные фразы**: строки «фраза + вес» (добавить/удалить/изменить), подсказка про ×1.5 в названии; веса > 0;
   - **Материал** и **Продукция**: AntD Select `mode="tags"` (слова по Enter/запятой);
   - **Boost-термины**: textarea (по одному термину в строке), счётчик терминов; веса связки «материал + продукция» и одного boost-термина.
-- `SearchPreview` (предпросмотр, в т.ч. для несохранённых настроек): поля «Название», «Описание», «Характеристики» (строки `Ключ: значение` или JSON), кнопка «Проверить совпадение» → `POST /search-settings/preview`; показывает `Совпадение найдено`, скоринг в баллах, теги сработавших фраз/терминов/boost или «Совпадений нет».
+- `SearchPreview` (предпросмотр, в т.ч. для несохранённых настроек): поля «Название», «Описание», «Характеристики» (строки `Ключ: значение` или JSON), кнопка «Проверить совпадение» → `POST /search-settings/preview`; показывает `Совпадение найдено`, теги сработавших фраз/терминов/boost или «Совпадений нет» (скоринг в UI не выводится).
 - Панель сохранения: поле комментария к версии, статус «Есть несохранённые изменения/Сохранено», «Отменить изменения», «Сохранить версию» (`PUT /search-settings`, нормализация конфига, проверка `hasSearchRules`). После сохранения обновляются активная версия, baseline и история.
 - **История версий** (`GET /search-settings/history`): строки версий — номер, комментарий, автор, дата, бейдж активной; действия «Посмотреть» (Drawer с JSON конфига) и «Восстановить» (`POST /search-settings/{version}/restore` с Popconfirm; для активной версии недоступно). Восстановление создаёт новую версию.
 - Состояния: `ContentSkeleton` при первой загрузке, `ErrorState` с повтором, скелетон истории, уведомления об ошибках/успехе.
@@ -133,14 +139,35 @@
 - Удаление: Popconfirm → `DELETE /industries/{id}`; удалить можно только лист (без подкатегорий); при `409` показывается сообщение с причиной, дерево не меняется; при успехе инвалидируются `['industries']` и `['products']`, если удалена выбранная сфера — выбор сбрасывается.
 - Состояния: `a-skeleton` при загрузке, пустое состояние с кнопкой «Добавить сферу», «Ничего не найдено» при поиске, `ErrorState` с повтором, уведомления об ошибках/успехе.
 
-### 3.10. NotFoundPage
+### 3.10. Рассылки (`/mailings`, `/mailings/:id`)
+
+- `MailingsPage`: список рассылок с поиском по названию/теме (`q`), фильтрами по статусу, контенту («С товарами» / «С компаниями» / «Товары и компании», параметр API `content=products|companies|both`), автору, датам «с/по»; сортировка кликом по колонкам ID, Рассылка, Статус, Получатели, Автор, Создана; кнопка «Сбросить» прижата вправо; фильтры/сортировка/страница синхронизируются с URL; пагинация. Колонки: ID, Рассылка (название + тема), Статус («Черновик»/«Отправлено»), Получатели (`sent/recipients`), Контент («Товары: N · Компании: M» или «—»), Автор, Создана; клик по строке открывает `/mailings/:id`; кнопки «Обновить» и «Создать рассылку».
+- `MailingFormModal` (создание/редактирование, отдельная страница не используется): поля `title` и `subject` (обязательны), `body` (необязательно); выбор получателей — 3 заглушечных контакта Битрикс24 (`GET /mailings/recipients`), «Выбрать всех», счётчик «Выбрано получателей: N»; **«Товары в рассылке»** и **«Компании в рассылке»** показываются одновременно и оба необязательны (радиопереключателя «Что отправить» нет). После выбора в форме отображается только количество («Выбрано товаров/компаний: N»), кнопки «Изменить выбор» / «Очистить»; при редактировании подставляются сохранённые получатели, товары и компании. Действия: «Сохранить черновик» (`action: draft`) и «Отправить» (`action: send`, требует хотя бы одного получателя); при success — сообщение и обновление списка/переход.
+- `MailingProductsPicker`: таблица товаров с фильтром по сфере и поиском, пагинация; чекбоксы выбора; **«Выбрать всех»** загружает и выбирает все товары по текущим фильтрам на всех страницах (не только текущую), во время загрузки — «Загрузка…». `MailingCompaniesPicker`: таблица компаний с поиском и фильтром «Только с сайтом»; аналогичный «Выбрать всех» на всех страницах по текущим фильтрам. В обоих drawer'ах выбор сохраняется при переходах по страницам, в футере — «Выбрано: N» и подтверждение.
+- `MailingDetailPage` (`/mailings/:id`): заголовок (название + тема), `StatusBadge`/статус, действия «Редактировать» и «Удалить» (с подтверждением; только для черновика, иначе кнопок нет/недоступны); 4 счётчика — получатели, товары, компании, ошибки; блоки «Товары в рассылке», «Компании в рассылке» (если выбран хотя бы один тип), «Получатели» с именами/контактами/статусами, «Логи» (если есть), `a-alert` с `error_message`; для текстовой рассылки без контента — сообщение «Товары и компании не выбраны — текстовая рассылка». После редактирования состояние страницы обновляется; удаление ведёт на `/mailings`.
+- Серверная имитация отправки: статус `completed` отображается как «Отправлено»; реальные письма/Битрикс24 не используются.
+
+### 3.11. NotFoundPage
 
 - `a-result status="404"`, кнопка возврата на `/tasks`.
 
-### 3.11. Лоадеры
+### 3.12. Лоадеры
 
 - `PageLoader` (`shared/ui`), `TableSkeleton`, `ContentSkeleton`, AntD `Skeleton`/`Spin`/`Progress`.
 - Скелетоны повторяют структуру контента; при обновлении — аккуратный Spin-оверлей; анимации учитывают `prefers-reduced-motion`, цвета — из темы.
+
+### 3.13. MonitoringPage (`/monitoring`, только `superadmin`)
+
+- Пункт меню «Мониторинг» расположен в самом низу меню и добавляется только при `auth.isSuperadmin`; маршрут имеет `meta.superadminOnly`, обычного `admin` guard перенаправляет на `/tasks`.
+- `PageHeader` («Супер админ» / «Мониторинг»), кнопка «Обновить» с loading; **автообновления нет** — `useQuery` без `refetchInterval`.
+- Секции по `GET /monitoring/overview`:
+  - **Состояние системы**: карточки проверок API, PostgreSQL, Redis, ARQ worker (статус/детали) + «Очередь ARQ» (`queue_size`), общий статус «Система в норме» / «Есть проблемы», время генерации;
+  - **Статистика** за 24 часа и 7 дней: успешные/с ошибкой/отменённые/активные запуски, страницы, найдено, ошибки парсинга, среднее время;
+  - **Активные задачи**: таблица `queued`/`running` (ID, тип, статус, создана, длительность, прогресс, последний лог) с меткой `stale` «Нет активности» (>15 мин без лога) и переходом в карточку задачи по клику;
+  - **Последние ошибки и предупреждения** из логов: уровень, сообщение, время, ссылка на задачу;
+  - **Объёмы данных**: товары, компании (всего/+24ч/+7д), рассылки (всего/черновики/отправлено/с ошибками);
+  - **Источники**: включено из всего, список включённых источников без новых товаров за 7 дней (название, ключ, всего товаров, последний товар).
+- Состояния: `ContentSkeleton` при первой загрузке, `ErrorState` с повтором, `EmptyState` для пустых активных задач/ошибок/источников; адаптивная сетка (2 колонки → 1 на ≤1080px).
 
 ---
 
@@ -161,15 +188,21 @@ src/
     TaskDetailPage/TaskDetailPage.vue
     CompaniesPage/CompaniesPage.vue
     IndustriesPage/IndustriesPage.vue
+    MailingsPage/MailingsPage.vue
+    MailingDetailPage/MailingDetailPage.vue
     ProductsPage/ProductsPage.vue
     SourcesPage/SourcesPage.vue
     SearchSettingsPage/SearchSettingsPage.vue
+    MonitoringPage/MonitoringPage.vue
     NotFoundPage/NotFoundPage.vue
   widgets/
     TasksTable/TasksTable.vue         # таблица задач + пагинация
     TaskProgress/TaskProgress.vue     # прогресс/этап/метрики задачи
-    LogConsole/LogConsole.vue         # live-логи (не используется в карточке задачи)
+    LogConsole/LogConsole.vue         # live-логи (вкладка «Логи» в карточке задачи для superadmin)
     CompaniesExplorer/CompaniesExplorer.vue # компании + фильтры + drawer + контакты/источник
+    MailingFormModal/MailingFormModal.vue # модалка создания/редактирования рассылки
+    MailingProductsPicker/MailingProductsPicker.vue # выбор товаров для рассылки (все страницы)
+    MailingCompaniesPicker/MailingCompaniesPicker.vue # выбор компаний для рассылки (все страницы)
     IndustriesTree/IndustriesTree.vue # дерево сфер + поиск + модалка + удаление
     IndustriesTree/IndustryTreeItem.vue # рекурсивный узел дерева сфер (действия, счётчик)
     IndustryFormModal/IndustryFormModal.vue # модалка создания/редактирования сферы
@@ -180,18 +213,18 @@ src/
     SearchSettingsEditor/SearchSettingsEditor.vue # редактор словаря (фразы/материал/продукция/boost)
     SearchPreview/SearchPreview.vue   # предпросмотр совпадений по примеру текста
   features/
-    auth/authStore.ts         # login/logout, user, token в sessionStorage
+    auth/authStore.ts         # login/refresh/logout, user+role, token в sessionStorage, isSuperadmin
     theme/themeStore.ts, ThemeToggle.vue
-    task-monitor/useTaskMonitor.ts    # WebSocket-подписка, snapshot, события, инвалидация
+    task-monitor/useTaskMonitor.ts    # WebSocket-подписка, snapshot, события, логи, инвалидация
   entities/
     run/                      # model (статусы/триггеры, model.spec.ts), ui/StatusBadge.vue
-    product/                  # model (тон скоринга, имя товара), ui/ScoreBadge.vue
+    product/                  # model (тон скоринга, имя товара), ui/ScoreBadge.vue (в UI не используется)
     source/                   # model (режим источника, наличие авторизации)
   shared/
     api/
-      client.ts               # axios instance, Bearer, ApiError, 401, событие pf:unauthorized
-      auth.ts, runs.ts, items.ts, sources.ts, companies.ts, industries.ts, exports.ts,
-      searchSettings.ts, types.ts, index.ts
+      client.ts               # axios instance (withCredentials), Bearer, refresh-retry, ApiError, pf:unauthorized
+      auth.ts, runs.ts, items.ts, sources.ts, companies.ts, industries.ts, mailings.ts,
+      monitoring.ts, exports.ts, searchSettings.ts, types.ts, index.ts
     ws/
       protocol.ts             # типы WS-сообщений backend
       runSocket.ts            # NativeRunSocket: reconnect/backoff, 4401/4404
@@ -202,9 +235,9 @@ src/
                               # sourceForm.ts, sourceForm.spec.ts,
                               # searchConfig.ts (normalize/clone/hasRules),
                               # industries.ts (flatten/find/path/parseKeywords) + spec
-    config/env.ts             # VITE_API_URL, VITE_WS_URL
+    config/env.ts             # VITE_API_URL (по умолчанию localhost:8000), VITE_WS_URL
   App.vue                     # ConfigProvider (ru_RU, тема)
-  main.ts                     # Pinia, Router, Antd, VueQueryPlugin, обработчик pf:unauthorized
+  main.ts                     # Pinia, Router, Antd, VueQueryPlugin, очистка pf_remembered_login, pf:unauthorized
   env.d.ts
 ```
 
@@ -212,20 +245,23 @@ src/
 
 ## 5. Интеграция с backend
 
-Базовый URL API: `http://127.0.0.1:8000/api/v1` (`VITE_API_URL`), WebSocket: `ws://127.0.0.1:8000` (`VITE_WS_URL`).
-CORS backend разрешает `http://localhost:5173`; Vite dev-сервер запускается на `localhost:5173` (без прокси).
+Базовый URL API: `http://localhost:8000/api/v1` (`VITE_API_URL`, по умолчанию в `env.ts` и `.env.example`), WebSocket: `ws://127.0.0.1:8000` (`VITE_WS_URL`).
+CORS backend разрешает `http://localhost:5173` с credentials; Vite dev-сервер запускается на `localhost:5173` (без прокси). Использование `localhost` для API делает frontend и backend same-site, чтобы браузер отправлял HttpOnly refresh-cookie (`SameSite=Lax`); axios создаётся с `withCredentials: true`.
 
 ### Авторизация
 
-- `POST /auth/login` `{username, password}` → `{access_token, token_type}`; `GET /auth/me` с `Authorization: Bearer`.
-- Токен хранится в `sessionStorage` (`pf_token`) + Pinia; request interceptor добавляет Bearer.
-- Response interceptor: ошибки → `ApiError(status, detail, payload)`; при 401 (кроме `/auth/login`) удаляет токен и шлёт `window` событие `pf:unauthorized` → logout + редирект на `/login`.
-- Router guard: защищённые маршруты требуют токен; при наличии токена вызывает `auth.ensureUser()` (`GET /auth/me`) с обработкой ошибок.
+- `POST /auth/login` `{username, password, remember?}` → `{access_token, token_type}`; при `remember=true` backend ставит HttpOnly refresh-cookie `pf_refresh_token` (30 дней), при `false` — удаляет. `GET /auth/me` возвращает `{id, username, role}`; `User.role` — `admin` / `superadmin`, в `authStore` есть `isSuperadmin`.
+- Access-token хранится в `sessionStorage` (`pf_token`) + Pinia; request interceptor добавляет `Authorization: Bearer`. Пароль в `localStorage` не хранится; в `localStorage` пишется только флаг `pf_remember_session=1` при `remember=true`, старый ключ `pf_remembered_login` удаляется в `main.ts` при запуске.
+- Router guard: защищённые маршруты при отсутствии access-token пытаются восстановить сессию (`auth.restoreSession()`): если есть флаг `pf_remember_session`, вызывается `POST /auth/refresh` (с refresh-cookie), сохраняется новый access-token и загружается `/auth/me`; иначе — редирект на `/login?redirect=...`. На `/login` при отсутствии токена также пробуется восстановление; при успехе — редирект на `/tasks`. Для маршрута с `meta.superadminOnly` (`/monitoring`) после `ensureUser` проверяется `auth.isSuperadmin`, иначе редирект на `/tasks`.
+- Response interceptor: ошибки → `ApiError(status, detail, payload)`. При 401 вне `/auth/login`, `/auth/refresh`, `/auth/logout` выполняется один refresh (`POST /auth/refresh`, single-flight promise для параллельных запросов), новый access-token пишется в `sessionStorage`, исходный запрос повторяется один раз (`_retry`); при неудаче токен удаляется и шлётся `window` событие `pf:unauthorized` → logout + редирект на `/login`. При 401 на самом `/auth/refresh` событие не шлётся — ошибку обрабатывает вызывающий код (`restoreSession` очищает флаг и токен).
+- `auth.logout()` синхронно очищает токен, пользователя и флаг `pf_remember_session`, затем вызывает `POST /auth/logout` (ошибки запроса игнорируются).
+- WebSocket 4401 по-прежнему шлёт `pf:unauthorized` (logout и переход на `/login`).
 
 ### Задачи и запуск
 
 - `POST /runs` с `{}` (обход всех включённых источников); `GET /runs?limit=20&offset=`; `GET /runs/{id}`; `POST /runs/{id}/cancel`; `GET /runs/{id}/logs?limit=200`; `GET /runs/{id}/items`.
 - Запуск/отмена — через REST; live-состояние — через WebSocket.
+- `GET /runs/{id}/logs` вызывается только в карточке задачи для `superadmin` (`logsQuery` c `enabled: isSuperadmin`); для `admin` запрос логов не отправляется, вкладка не рендерится.
 
 ### Товары и экспорт
 
@@ -255,6 +291,19 @@ CORS backend разрешает `http://localhost:5173`; Vite dev-сервер �
 - `POST /search-settings/preview` — `{name, description, characteristics, config?}` → `{keywords, score, matched}` (если `config` не передан — активный словарь).
 - `POST /runs` принимает опциональный `search_config` — снимок словаря только для этого запуска; backend сохраняет его в `params` и воркер использует именно снимок.
 
+### Рассылки
+
+- `GET /mailings/recipients` — 3 заглушечных контакта Битрикс24; `GET /mailings?q&status&content&created_by&date_from&date_to&sort_by&sort_order&limit&offset` — список с фильтрами/сортировкой/пагинацией; `GET /mailings/{id}` — карточка с `recipients`, `items`, `companies`, `logs`.
+- `POST /mailings` `{title, subject, body?, recipient_ids, item_ids, company_ids, action: 'draft'|'send'}` → 201; `PUT /mailings/{id}` — редактирование только черновика (иначе 409); `DELETE /mailings/{id}` — удаление только черновика (иначе 409).
+- В одной рассылке допустимы и товары, и компании одновременно (`item_ids` и `company_ids` независимы, оба необязательны); backend хранит снимки в `mailing_items` и `mailing_companies`; отправка имитируется (статус `completed` отображается как «Отправлено»).
+- `shared/api/mailings.ts`: `fetchBitrixRecipients`, `fetchMailings`, `fetchMailing`, `createMailing`, `updateMailing`, `deleteMailing`.
+
+### Мониторинг
+
+- `GET /monitoring/overview` (JWT) → `{generated_at, system, active_tasks, stats_24h, stats_7d, recent_errors, volumes, sources}`; `shared/api/monitoring.ts`: `fetchMonitoringOverview`.
+- Страница `/monitoring` и пункт меню «Мониторинг» доступны только `isSuperadmin`; запрос выполняется без автообновления, обновление — кнопкой «Обновить».
+- `system`: `status` (`ok`/`degraded`), `checks` (`api`, `database`, `redis`, `worker`; у ошибок/worker есть `detail`), `queue_size`; `active_tasks` — до 50 `queued`/`running` с `last_log_at` и `stale`; `recent_errors` — последние `warning`/`error` из `run_logs`; `volumes` — товары/компании/рассылки; `sources` — всего/включено и `without_items_7d`.
+
 ### WebSocket
 
 - `ws://127.0.0.1:8000/ws/runs/{id}?token=<JWT>`.
@@ -279,11 +328,12 @@ CORS backend разрешает `http://localhost:5173`; Vite dev-сервер �
 - `strict: true`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `vue-tsc --noEmit`.
 - `no-explicit-any: error`; `unknown` + сужение; `import type`; без `@ts-ignore`; ESM-only.
 - `async/await`; ошибки типизируются через `ApiError`/`getErrorMessage`; promise-ошибки обрабатываются в mutation/query.
-- Автотесты Vitest (jsdom) — **44 теста в 12 файлах**:
-  - **unit** (`shared/lib/*.spec.ts`, `entities/run/model.spec.ts`): форматирование дат/длительности/скоринга, `filenameFromDisposition`, нормализация/валидация/клонирование словаря, разбор строк и JSON формы источника, подписи статусов/триггеров задач; хелперы сфер (`flattenIndustryOptions` с исключением поддерева, `findIndustry`, `findIndustryPath`, `parseKeywords`);
-  - **компонентные** (`*.spec.ts` рядом с Vue-компонентами, `@vue/test-utils`): `LoginPage` (валидация и вызов входа), `TasksTable` (клик по строке/ячейке эмитит `open`), `SourceFormModal` (валидация, парсинг полей, payload для `POST/PUT`), `SourcesTable` (создание/редактирование/удаление через модалку и Drawer, ошибки), `CompaniesExplorer` (загрузка списка, enrich контактов, создание источника), `SearchSettingsPage` (сохранение версии, история, просмотр JSON, восстановление), `IndustriesTree` (дерево сфер: отображение/выбор, автораскрытие родителей выбранной сферы из URL, сброс несуществующего `industry_id`, создание корня с keywords, создание подкатегории, редактирование, удаление, ошибки 409). API-модули и AntD-компоненты в компонентных тестах мокаются/стабаются; проверяется поведение компонента без браузера. Компонентные тесты `IndustriesPage`/`ProductDrawer`/`ProductsExplorer`/`TasksPage` отсутствуют; их поведение проверялось вручную в браузере/Playwright.
+- **Объявление функций:** во фронтенде функции объявляются через `const name = (...) => { ... }` (включая `async` и `export const`), а не через `function name(...) {}`.
+- Автотесты Vitest (jsdom) — **49 тестов в 13 файлах**:
+  - **unit** (`shared/lib/*.spec.ts`, `entities/run/model.spec.ts`, `shared/lib/mailings.spec.ts`): форматирование дат/длительности/скоринга, `filenameFromDisposition`, нормализация/валидация/клонирование словаря, разбор строк и JSON формы источника, подписи статусов/триггеров задач, `mailingContentSummary` (товары/компании/оба), подписи статусов рассылок; хелперы сфер (`flattenIndustryOptions` с исключением поддерева, `findIndustry`, `findIndustryPath`, `parseKeywords`);
+  - **компонентные** (`*.spec.ts` рядом с Vue-компонентами, `@vue/test-utils`): `LoginPage` (валидация и вызов входа с `remember`), `TasksTable` (клик по строке/ячейке эмитит `open`), `SourceFormModal` (валидация, парсинг полей, payload для `POST/PUT`), `SourcesTable` (создание/редактирование/удаление через модалку и Drawer, ошибки), `CompaniesExplorer` (загрузка списка, enrich контактов, создание источника), `SearchSettingsPage` (сохранение версии, история, просмотр JSON, восстановление), `IndustriesTree` (дерево сфер: отображение/выбор, автораскрытие родителей выбранной сферы из URL, сброс несуществующего `industry_id`, создание корня с keywords, создание подкатегории, редактирование, удаление, ошибки 409). API-модули и AntD-компоненты в компонентных тестах мокаются/стабаются; проверяется поведение компонента без браузера. Компонентные тесты `IndustriesPage`/`ProductDrawer`/`ProductsExplorer`/`TasksPage`/`MonitoringPage`/`MailingsPage`/`MailingFormModal` отсутствуют; их поведение проверялось вручную в браузере/Playwright.
 - ESLint flat config + Prettier (`singleQuote`, `semi`, `trailingComma: all`, `printWidth: 100`).
-- Проверки: `npm test` (Vitest, все unit + компонентные), `npm run typecheck`, `npm run lint`, `npm run build` — команды качества; запуск линтера/сборки frontend выполняется по запросу.
+- Проверки: `npm test` (Vitest, все unit + компонентные), `npm run typecheck`, `npm run lint`, `npm run build` — команды качества; линтеры, тесты и сборка запускаются только по явной просьбе пользователя.
 - E2E-тесты (Playwright) и CI пока не подключены; всё проверяется локально.
 
 ---
@@ -292,12 +342,13 @@ CORS backend разрешает `http://localhost:5173`; Vite dev-сервер �
 
 `.env.example`:
 ```
-VITE_API_URL=http://127.0.0.1:8000/api/v1
+VITE_API_URL=http://localhost:8000/api/v1
 VITE_WS_URL=ws://127.0.0.1:8000
 ```
 
 - Vite dev: `npm run dev` → `http://localhost:5173`. В `vite.config.ts` включён `server.watch.usePolling` (`interval: 800`), т.к. проект на сетевом диске `U:` и нативный watcher Chokidar не работает (`file watcher error: UNKNOWN`).
-- Для работы нужен запущенный backend (`uvicorn` :8000 + ARQ worker + PostgreSQL :5433 + Redis :6379) и выполненный `alembic upgrade head` (актуально — `0006_industry_manual_flags`). После изменений backend/worker без `--reload` их нужно перезапускать.
+- Для работы нужен запущенный backend (`uvicorn` :8000 + ARQ worker + PostgreSQL :5433 + Redis :6379) и выполненный `alembic upgrade head` (актуально — `0010_add_user_role`). После изменений backend/worker без `--reload` их нужно перезапускать.
+- Для refresh-cookie в локальной среде API запрашивается по `http://localhost:8000/api/v1` (same-site с `http://localhost:5173`), backend должен разрешать CORS с credentials; в продакшене при cross-site нужны `REFRESH_COOKIE_SAMESITE=none` и `REFRESH_COOKIE_SECURE=true` на backend.
 - Скрипты: `dev`, `build`, `preview`, `typecheck`, `lint`, `format`, `test`, `test:watch`, `api:types` (генерация типов из OpenAPI backend при необходимости).
 
 ---
@@ -318,5 +369,7 @@ VITE_WS_URL=ws://127.0.0.1:8000
 - Товар vs новость: HTML-фолбэк может сохранять новостные страницы как «товар»; нужны селекторы/адаптеры и правила классификации.
 - Сферы: привязка компаний к сферам и фильтр `/companies` по сфере не реализованы (есть только связь товаров `item_industries`, ручная привязка в карточке товара и фильтр товаров/экспорта по `industry_id`); автоклассификация и пересчёт существующих товаров выполняются на backend.
 - Google-провайдер поиска компаний выключен по умолчанию и требует `GOOGLE_API_KEY`/`GOOGLE_CSE_CX` в `parser-backend/.env`; поиск через Яндекс не реализован.
-- Не реализованы: RAG-карточки, Битрикс24, рассылка, планировщик, роли пользователей, CI/e2e.
-- Скоринг отображается в баллах (взвешенная сумма от backend), не в процентах.
+- Не реализованы: RAG-карточки, реальная интеграция с Битрикс24, реальная отправка e-mail-рассылок (сейчас отправка имитируется, получатели — 3 заглушечных контакта), планировщик, управление пользователями/расширенная модель ролей (есть только `admin` и `superadmin`), CI/e2e.
+- Скоринг остаётся в ответах backend и экспорте, но в UI не отображается (скрыт из таблиц товаров, карточки товара, выбора товаров для рассылки и предпросмотра поиска).
+- Логи в карточке задачи и страница «Мониторинг» скрыты для обычного `admin` только в UI; backend API логов/WebSocket и `/monitoring/overview` не проверяют роль, поэтому при прямом запросе с токеном `admin` данные доступны. Для полной защиты нужна проверка роли на backend.
+- Refresh-токен хранится в HttpOnly-cookie и не читается JS; access-token остаётся в `sessionStorage` вкладки, поэтому при закрытии вкладки без галочки «Сохранить вход» требуется повторный вход. В локальной среде cookie работает с `Secure=false` (HTTP); для продакшена нужен HTTPS и `REFRESH_COOKIE_SECURE=true`.

@@ -40,20 +40,20 @@ const isExpanded = computed(
     <div
       class="pf-industry-node__row"
       :class="{ 'pf-industry-node__row--selected': selectedId === node.id }"
-      :style="{ paddingLeft: `${10 + depth * 18}px` }"
+      :style="{ paddingLeft: `${6 + depth * 14}px` }"
     >
-      <button
-        v-if="hasChildren"
-        type="button"
-        class="pf-industry-node__toggle"
-        :title="isExpanded ? 'Свернуть' : 'Развернуть'"
-        :aria-label="isExpanded ? 'Свернуть' : 'Развернуть'"
-        :aria-expanded="isExpanded"
-        @click="emit('toggle', node.id)"
-      >
-        <DownOutlined v-if="isExpanded" />
-        <RightOutlined v-else />
-      </button>
+      <a-tooltip v-if="hasChildren" :title="isExpanded ? 'Свернуть' : 'Развернуть'">
+        <button
+          type="button"
+          class="pf-industry-node__toggle"
+          :aria-label="isExpanded ? 'Свернуть' : 'Развернуть'"
+          :aria-expanded="isExpanded"
+          @click="emit('toggle', node.id)"
+        >
+          <DownOutlined v-if="isExpanded" />
+          <RightOutlined v-else />
+        </button>
+      </a-tooltip>
       <span v-else class="pf-industry-node__spacer" />
 
       <button
@@ -64,7 +64,7 @@ const isExpanded = computed(
       >
         <span class="pf-industry-node__name">
           <FolderOutlined class="pf-industry-node__icon" />
-          {{ node.name }}
+          <span class="pf-industry-node__label">{{ node.name }}</span>
         </span>
         <span v-if="node.description" class="pf-industry-node__desc">{{ node.description }}</span>
       </button>
@@ -74,33 +74,37 @@ const isExpanded = computed(
       </span>
 
       <div class="pf-industry-node__actions">
-        <a-button
-          size="small"
-          type="text"
-          title="Добавить подкатегорию"
-          aria-label="Добавить подкатегорию"
-          @click="emit('addChild', node)"
-        >
-          <template #icon><PlusOutlined /></template>
-        </a-button>
-        <a-button
-          size="small"
-          type="text"
-          title="Редактировать"
-          aria-label="Редактировать"
-          @click="emit('edit', node)"
-        >
-          <template #icon><EditOutlined /></template>
-        </a-button>
+        <a-tooltip title="Добавить подкатегорию">
+          <a-button
+            size="small"
+            type="text"
+            aria-label="Добавить подкатегорию"
+            @click="emit('addChild', node)"
+          >
+            <template #icon><PlusOutlined /></template>
+          </a-button>
+        </a-tooltip>
+        <a-tooltip title="Редактировать">
+          <a-button
+            size="small"
+            type="text"
+            aria-label="Редактировать"
+            @click="emit('edit', node)"
+          >
+            <template #icon><EditOutlined /></template>
+          </a-button>
+        </a-tooltip>
         <a-popconfirm
           title="Удалить сферу?"
           ok-text="Удалить"
           cancel-text="Отмена"
           @confirm="emit('delete', node)"
         >
-          <a-button size="small" type="text" danger title="Удалить" aria-label="Удалить">
-            <template #icon><DeleteOutlined /></template>
-          </a-button>
+          <a-tooltip title="Удалить">
+            <a-button size="small" type="text" danger aria-label="Удалить">
+              <template #icon><DeleteOutlined /></template>
+            </a-button>
+          </a-tooltip>
         </a-popconfirm>
       </div>
     </div>
@@ -127,9 +131,9 @@ const isExpanded = computed(
 <style scoped lang="scss">
 .pf-industry-node__row {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px 6px 10px;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 4px;
   border-radius: 9px;
   transition: background-color 0.15s ease;
 
@@ -151,8 +155,9 @@ const isExpanded = computed(
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
   padding: 0;
   border: none;
   border-radius: 6px;
@@ -169,7 +174,7 @@ const isExpanded = computed(
 
 .pf-industry-node__spacer {
   flex: 0 0 auto;
-  width: 22px;
+  width: 20px;
 }
 
 .pf-industry-node__main {
@@ -188,19 +193,29 @@ const isExpanded = computed(
 }
 
 .pf-industry-node__name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  width: 100%;
   max-width: 100%;
-  font-size: 13.5px;
+  min-width: 0;
+  font-size: 13px;
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.32;
+  white-space: normal;
+}
+
+.pf-industry-node__label {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
 }
 
 .pf-industry-node__icon {
   flex: 0 0 auto;
+  margin-top: 2px;
   font-size: 12px;
   color: var(--pf-text-3);
 }
@@ -208,10 +223,11 @@ const isExpanded = computed(
 .pf-industry-node__desc {
   max-width: 100%;
   font-size: 11.5px;
+  line-height: 1.3;
   color: var(--pf-text-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
 }
 
 .pf-industry-node__count {

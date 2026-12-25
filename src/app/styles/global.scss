@@ -137,6 +137,10 @@ a {
 }
 
 /* Лёгкая адаптация Ant Design Vue под наши поверхности */
+.ant-tooltip {
+  pointer-events: none;
+}
+
 .ant-drawer-content,
 .ant-modal-content {
   border-radius: 16px;

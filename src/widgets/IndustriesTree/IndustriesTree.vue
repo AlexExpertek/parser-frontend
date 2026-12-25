@@ -218,8 +218,8 @@ defineExpose({ refresh, openCreate: openCreateRoot });
 .pf-industries {
   display: flex;
   flex-direction: column;
-  padding: 14px;
-  gap: 10px;
+  padding: 10px 6px;
+  gap: 8px;
 }
 
 .pf-industries__search {
