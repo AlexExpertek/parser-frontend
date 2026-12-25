@@ -15,22 +15,26 @@ import {
   cancelRun,
   downloadRunExport,
   fetchRun,
+  fetchRunLogs,
   fetchSources,
   getErrorMessage,
 } from '@/shared/api';
 import type { ExportFormat } from '@/shared/api/types';
+import { useAuthStore } from '@/features/auth/authStore';
 import { useTaskMonitor } from '@/features/task-monitor/useTaskMonitor';
 import ContentSkeleton from '@/shared/ui/ContentSkeleton.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import { StatusBadge } from '@/entities/run';
 import PageHeader from '@/shared/ui/PageHeader.vue';
 import CompaniesExplorer from '@/widgets/CompaniesExplorer/CompaniesExplorer.vue';
+import LogConsole from '@/widgets/LogConsole/LogConsole.vue';
 import ProductsExplorer from '@/widgets/ProductsExplorer/ProductsExplorer.vue';
 import TaskProgress from '@/widgets/TaskProgress/TaskProgress.vue';
 
 const route = useRoute();
 const router = useRouter();
 const queryClient = useQueryClient();
+const auth = useAuthStore();
 
 const taskId = computed<number>(() => {
   const raw = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id;
@@ -40,6 +44,8 @@ const taskId = computed<number>(() => {
 
 const {
   liveRun,
+  logs,
+  connectionStatus,
   currentSource,
   currentSourceStatus,
   streamError,
@@ -53,6 +59,13 @@ const runQuery = useQuery({
   retry: false,
 });
 
+const logsQuery = useQuery({
+  queryKey: computed(() => ['task', taskId.value, 'logs']),
+  queryFn: () => fetchRunLogs(taskId.value, 200),
+  enabled: computed(() => taskId.value > 0 && auth.isSuperadmin),
+  retry: false,
+});
+
 const sourcesQuery = useQuery({
   queryKey: ['sources'],
   queryFn: fetchSources,
@@ -62,7 +75,15 @@ const sourcesQuery = useQuery({
 watch(
   () => runQuery.data.value,
   (run) => {
-    if (run) hydrate(run);
+    if (run) hydrate(run, auth.isSuperadmin ? logsQuery.data.value?.items : undefined);
+  },
+  { immediate: true },
+);
+
+watch(
+  () => logsQuery.data.value,
+  (result) => {
+    if (result && auth.isSuperadmin) hydrate(runQuery.data.value, result.items);
   },
   { immediate: true },
 );
@@ -83,6 +104,7 @@ const currentSourceLabel = computed(() => {
   return match?.name ?? currentSource.value;
 });
 
+const activeTab = ref('logs');
 const exporting = ref<ExportFormat | null>(null);
 
 const cancelMutation = useMutation({
@@ -116,6 +138,9 @@ const goBack = (): void => {
 
 const refreshAll = (): void => {
   void runQuery.refetch();
+  if (auth.isSuperadmin) {
+    void logsQuery.refetch();
+  }
 };
 </script>
 
@@ -216,7 +241,37 @@ const refreshAll = (): void => {
         :current-source-status="currentSourceStatus"
       />
 
-      <div class="pf-task-detail__results pf-card">
+      <div v-if="auth.isSuperadmin" class="pf-task-detail__tabs pf-card">
+        <a-tabs v-model:active-key="activeTab" class="pf-task-detail__tabs-inner">
+          <a-tab-pane key="logs">
+            <template #tab>
+              Логи
+              <span class="pf-task-detail__tab-count">{{ logs.length }}</span>
+            </template>
+            <LogConsole :logs="logs" :connection-status="connectionStatus" />
+          </a-tab-pane>
+          <a-tab-pane v-if="!isCompanySearch" key="products">
+            <template #tab>
+              Товары задачи
+              <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
+            </template>
+            <ProductsExplorer
+              :run-id="taskId"
+              :show-run-filter="false"
+              :show-export="false"
+            />
+          </a-tab-pane>
+          <a-tab-pane v-if="isCompanySearch" key="companies">
+            <template #tab>
+              Компании
+              <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
+            </template>
+            <CompaniesExplorer :run-id="taskId" />
+          </a-tab-pane>
+        </a-tabs>
+      </div>
+
+      <div v-else class="pf-task-detail__results pf-card">
         <div class="pf-task-detail__results-head">
           <h3>{{ isCompanySearch ? 'Компании' : 'Товары задачи' }}</h3>
           <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
@@ -247,6 +302,24 @@ const refreshAll = (): void => {
 
 .pf-task-detail__alert {
   border-radius: 12px;
+}
+
+.pf-task-detail__tabs {
+  padding: 6px 18px 18px;
+}
+
+.pf-task-detail__tabs-inner {
+  :deep(.ant-tabs-nav) {
+    margin-bottom: 16px;
+  }
+
+  :deep(.ant-tabs-tab) {
+    font-weight: 600;
+  }
+
+  :deep(.pf-task-detail__tab-count) {
+    margin-left: 7px;
+  }
 }
 
 .pf-task-detail__results {

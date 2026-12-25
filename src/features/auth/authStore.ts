@@ -11,6 +11,7 @@ export const useAuthStore = defineStore('auth', () => {
   const loadingUser = ref(false);
 
   const isAuthenticated = computed(() => Boolean(token.value));
+  const isSuperadmin = computed(() => user.value?.role === 'superadmin');
 
   const setToken = (value: string | null): void => {
     token.value = value;
@@ -45,5 +46,15 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null;
   };
 
-  return { token, user, loadingUser, isAuthenticated, login, ensureUser, logout, setToken };
+  return {
+    token,
+    user,
+    loadingUser,
+    isAuthenticated,
+    isSuperadmin,
+    login,
+    ensureUser,
+    logout,
+    setToken,
+  };
 });

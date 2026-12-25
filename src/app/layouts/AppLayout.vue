@@ -58,6 +58,9 @@ const pageTitle = computed(() => {
 
 const userName = computed(() => auth.user?.username ?? 'admin');
 const userInitial = computed(() => userName.value.slice(0, 1).toUpperCase());
+const userRoleLabel = computed(() =>
+  auth.isSuperadmin ? 'суперадминистратор' : 'администратор',
+);
 
 watch(
   () => route.fullPath,
@@ -124,7 +127,7 @@ const logout = (): void => {
             <span class="pf-topbar__avatar">{{ userInitial }}</span>
             <div class="pf-topbar__user-text">
               <strong>{{ userName }}</strong>
-              <span>администратор</span>
+              <span>{{ userRoleLabel }}</span>
             </div>
           </div>
           <a-button type="text" class="pf-topbar__logout" title="Выйти" @click="logout">

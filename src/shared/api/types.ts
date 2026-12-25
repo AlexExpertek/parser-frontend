@@ -18,9 +18,12 @@ export interface CompanySearchRequest {
   active_only?: boolean;
 }
 
+export type UserRole = 'admin' | 'superadmin';
+
 export interface User {
   id: number;
   username: string;
+  role: UserRole;
 }
 
 export interface LoginRequest {
