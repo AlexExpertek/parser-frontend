@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { message } from 'ant-design-vue';
 import {
+  ArrowLeftOutlined,
   CalendarOutlined,
   DeleteOutlined,
   EditOutlined,
   ExportOutlined,
   MailOutlined,
+  ReloadOutlined,
   ShoppingOutlined,
   TeamOutlined,
 } from '@ant-design/icons-vue';
@@ -21,73 +24,121 @@ import {
   recipientStatusLabel,
 } from '@/shared/lib/mailings';
 import ContentSkeleton from '@/shared/ui/ContentSkeleton.vue';
+import EmptyState from '@/shared/ui/EmptyState.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
+import PageHeader from '@/shared/ui/PageHeader.vue';
+import MailingFormModal from '@/widgets/MailingFormModal/MailingFormModal.vue';
 
-const props = defineProps<{
-  open: boolean;
-  mailingId: number | null;
-}>();
-
-const emit = defineEmits<{
-  'update:open': [value: boolean];
-  edit: [mailing: MailingDetailResponse];
-  deleted: [mailingId: number];
-}>();
-
+const route = useRoute();
+const router = useRouter();
 const queryClient = useQueryClient();
-const deleting = ref(false);
+
+const mailingId = computed(() => {
+  const parsed = Number(route.params.id);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : null;
+});
 
 const query = useQuery({
-  queryKey: computed(() => ['mailing', props.mailingId]),
-  queryFn: () => fetchMailing(props.mailingId as number),
-  enabled: computed(() => props.open && props.mailingId !== null),
+  queryKey: computed(() => ['mailing', mailingId.value]),
+  queryFn: () => fetchMailing(mailingId.value as number),
+  enabled: computed(() => mailingId.value !== null),
 });
 
 const mailing = computed(() => query.data.value ?? null);
 const isLoading = computed(() => query.isPending.value && !mailing.value);
+const notFound = computed(() => {
+  if (mailingId.value === null) return true;
+  if (mailing.value) return false;
+  const error = query.error.value as { status?: number } | null;
+  return error?.status === 404;
+});
+
+const formOpen = ref(false);
+const deleting = ref(false);
+
+function openEdit(): void {
+  formOpen.value = true;
+}
+
+async function onSaved(saved: MailingDetailResponse): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: ['mailings'] });
+  await queryClient.invalidateQueries({ queryKey: ['mailing', saved.id] });
+}
 
 async function remove(): Promise<void> {
   if (!mailing.value || deleting.value) return;
-  const id = mailing.value.id;
   deleting.value = true;
   try {
-    await deleteMailing(id);
+    await deleteMailing(mailing.value.id);
     message.success('Черновик удалён');
     await queryClient.invalidateQueries({ queryKey: ['mailings'] });
-    emit('deleted', id);
-    emit('update:open', false);
+    await router.push({ name: 'mailings' });
   } catch (error) {
     message.error(getErrorMessage(error));
   } finally {
     deleting.value = false;
   }
 }
-
-function edit(): void {
-  if (mailing.value) emit('edit', mailing.value);
-}
-
-function close(): void {
-  emit('update:open', false);
-}
 </script>
 
 <template>
-  <a-drawer
-    :open="open"
-    :title="mailing ? mailing.title : 'Рассылка'"
-    width="min(720px, 100vw)"
-    :destroy-on-close="true"
-    @close="close"
-  >
+  <div class="pf-page">
+    <router-link :to="{ name: 'mailings' }" class="pf-mailing-page__back">
+      <ArrowLeftOutlined /> К списку рассылок
+    </router-link>
+
+    <PageHeader
+      eyebrow="Карточка рассылки"
+      :title="mailing ? mailing.title : mailingId ? `Рассылка #${mailingId}` : 'Рассылка'"
+      :subtitle="mailing?.subject"
+    >
+      <template #actions>
+        <a-button :loading="query.isFetching.value" @click="query.refetch()">
+          <template #icon><ReloadOutlined /></template>
+          Обновить
+        </a-button>
+        <template v-if="mailing && mailing.status === 'draft'">
+          <a-button type="primary" :disabled="deleting" @click="openEdit">
+            <template #icon><EditOutlined /></template>
+            Редактировать
+          </a-button>
+          <a-popconfirm
+            title="Удалить черновик рассылки?"
+            ok-text="Удалить"
+            cancel-text="Отмена"
+            @confirm="remove"
+          >
+            <a-button danger :loading="deleting">
+              <template #icon><DeleteOutlined /></template>
+              Удалить
+            </a-button>
+          </a-popconfirm>
+        </template>
+      </template>
+    </PageHeader>
+
     <ContentSkeleton v-if="isLoading" />
-    <ErrorState
-      v-else-if="query.isError.value"
-      title="Не удалось загрузить рассылку"
-      :description="getErrorMessage(query.error.value)"
-      @retry="query.refetch()"
-    />
-    <div v-else-if="mailing" class="pf-mailing-detail">
+
+    <div v-else-if="notFound" class="pf-card">
+      <EmptyState
+        title="Рассылка не найдена"
+        description="Возможно, рассылка была удалена или ссылка устарела."
+      >
+        <a-button type="primary" @click="router.push({ name: 'mailings' })">
+          К списку рассылок
+        </a-button>
+      </EmptyState>
+    </div>
+
+    <div v-else-if="query.isError.value" class="pf-card">
+      <ErrorState
+        title="Не удалось загрузить рассылку"
+        :description="getErrorMessage(query.error.value)"
+        @retry="query.refetch()"
+      />
+    </div>
+
+    <div v-else-if="mailing" class="pf-card pf-mailing-detail">
       <div class="pf-mailing-detail__head">
         <div class="pf-mailing-detail__subject">
           <span class="pf-mailing-detail__eyebrow">Тема письма</span>
@@ -96,24 +147,6 @@ function close(): void {
         <a-tag :color="mailingStatusColor(mailing.status)">
           {{ mailingStatusLabel(mailing.status) }}
         </a-tag>
-      </div>
-
-      <div v-if="mailing.status === 'draft'" class="pf-mailing-detail__actions">
-        <a-button type="primary" :disabled="deleting" @click="edit">
-          <template #icon><EditOutlined /></template>
-          Редактировать
-        </a-button>
-        <a-popconfirm
-          title="Удалить черновик рассылки?"
-          ok-text="Удалить"
-          cancel-text="Отмена"
-          @confirm="remove"
-        >
-          <a-button danger :loading="deleting">
-            <template #icon><DeleteOutlined /></template>
-            Удалить
-          </a-button>
-        </a-popconfirm>
       </div>
 
       <div class="pf-mailing-detail__meta">
@@ -139,8 +172,14 @@ function close(): void {
         </div>
         <div class="pf-mailing-detail__stat">
           <ShoppingOutlined />
-          <strong>{{ mailing.items_count }}</strong>
-          <span>товаров</span>
+          <strong>
+            {{
+              mailing.content_type === 'companies'
+                ? mailing.companies_count
+                : mailing.items_count
+            }}
+          </strong>
+          <span>{{ mailing.content_type === 'companies' ? 'компаний' : 'товаров' }}</span>
         </div>
         <div class="pf-mailing-detail__stat">
           <MailOutlined />
@@ -154,7 +193,7 @@ function close(): void {
         <div class="pf-mailing-detail__body">{{ mailing.body }}</div>
       </section>
 
-      <section class="pf-mailing-detail__section">
+      <section v-if="mailing.content_type !== 'companies'" class="pf-mailing-detail__section">
         <h3>Товары в рассылке ({{ mailing.items.length }})</h3>
         <div v-if="mailing.items.length > 0" class="pf-mailing-detail__list">
           <div v-for="item in mailing.items" :key="item.id" class="pf-mailing-detail__item">
@@ -176,6 +215,38 @@ function close(): void {
           </div>
         </div>
         <span v-else class="pf-muted">Товары не выбраны</span>
+      </section>
+
+      <section v-else class="pf-mailing-detail__section">
+        <h3>Компании в рассылке ({{ mailing.companies.length }})</h3>
+        <div v-if="mailing.companies.length > 0" class="pf-mailing-detail__list">
+          <div
+            v-for="company in mailing.companies"
+            :key="company.id"
+            class="pf-mailing-detail__item"
+          >
+            <div>
+              <strong>{{ company.name }}</strong>
+              <span class="pf-muted">
+                {{ company.inn ? `ИНН ${company.inn}` : 'ИНН не указан' }}
+                <template v-if="company.region"> · {{ company.region }}</template>
+              </span>
+              <small v-if="company.emails.length || company.phones.length" class="pf-muted">
+                {{ [...company.emails, ...company.phones].slice(0, 4).join(', ') }}
+              </small>
+            </div>
+            <a
+              v-if="company.website"
+              :href="company.website"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="pf-mailing-detail__link"
+            >
+              Сайт <ExportOutlined />
+            </a>
+          </div>
+        </div>
+        <span v-else class="pf-muted">Компании не выбраны</span>
       </section>
 
       <section class="pf-mailing-detail__section">
@@ -212,14 +283,32 @@ function close(): void {
         </div>
       </section>
     </div>
-  </a-drawer>
+
+    <MailingFormModal v-model:open="formOpen" :mailing="mailing" @saved="onSaved" />
+  </div>
 </template>
 
 <style scoped lang="scss">
+.pf-mailing-page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pf-text-2);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--pf-primary);
+  }
+}
+
 .pf-mailing-detail {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+  padding: 22px 24px;
 }
 
 .pf-mailing-detail__head {
@@ -236,7 +325,7 @@ function close(): void {
   min-width: 0;
 
   strong {
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 700;
     line-height: 1.35;
   }
@@ -248,12 +337,6 @@ function close(): void {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--pf-text-3);
-}
-
-.pf-mailing-detail__actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .pf-mailing-detail__meta {
@@ -295,7 +378,7 @@ function close(): void {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 12px 10px;
+  padding: 14px 10px;
   border-radius: 12px;
   border: 1px solid var(--pf-border);
   background: var(--pf-surface-2);
@@ -307,7 +390,7 @@ function close(): void {
   }
 
   strong {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
   }
 
@@ -415,6 +498,10 @@ function close(): void {
 }
 
 @media (max-width: 560px) {
+  .pf-mailing-detail {
+    padding: 16px;
+  }
+
   .pf-mailing-detail__meta,
   .pf-mailing-detail__stats {
     grid-template-columns: 1fr;

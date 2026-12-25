@@ -8,12 +8,30 @@ export interface PickedMailingProduct {
   score?: number;
 }
 
+export interface PickedMailingCompany {
+  id: number;
+  name: string;
+  inn: string | null;
+  website: string | null;
+}
+
+export function mailingContentSummary(row: {
+  content_type: string;
+  items_count: number;
+  companies_count: number;
+}): string {
+  if (row.content_type === 'companies') {
+    return row.companies_count > 0 ? `Компании: ${row.companies_count}` : 'Компании: —';
+  }
+  return row.items_count > 0 ? `Товары: ${row.items_count}` : 'Товары: —';
+}
+
 export function mailingStatusLabel(status: string): string {
   switch (status) {
     case 'draft':
       return 'Черновик';
     case 'completed':
-      return 'Отправлено (mock)';
+      return 'Отправлено';
     case 'failed':
       return 'Ошибка';
     case 'queued':
@@ -46,7 +64,7 @@ export function mailingStatusColor(status: string): string {
 export function mailingStatusOptions(): Array<{ value: MailingStatus; label: string }> {
   return [
     { value: 'draft', label: 'Черновик' },
-    { value: 'completed', label: 'Отправлено (mock)' },
+    { value: 'completed', label: 'Отправлено' },
     { value: 'failed', label: 'Ошибка' },
   ];
 }

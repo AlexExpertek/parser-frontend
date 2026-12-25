@@ -1,6 +1,7 @@
 import { api } from './client';
 import type {
   BitrixRecipient,
+  MailingContentType,
   MailingCreateRequest,
   MailingDetailResponse,
   MailingListResponse,
@@ -9,7 +10,13 @@ import type {
 export interface MailingsQuery {
   limit?: number;
   offset?: number;
+  q?: string;
   status?: string;
+  content_type?: MailingContentType;
+  date_from?: string;
+  date_to?: string;
+  sort_by?: string;
+  sort_order?: 'asc' | 'desc';
 }
 
 export async function fetchBitrixRecipients(): Promise<BitrixRecipient[]> {

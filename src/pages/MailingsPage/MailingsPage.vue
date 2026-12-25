@@ -1,51 +1,286 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { useQuery, useQueryClient } from '@tanstack/vue-query';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query';
 import type { TableColumnsType } from 'ant-design-vue';
-import { MailOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue';
+import {
+  ClearOutlined,
+  MailOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+} from '@ant-design/icons-vue';
 
 import { fetchMailings, getErrorMessage } from '@/shared/api';
-import type { MailingDetailResponse, MailingResponse } from '@/shared/api/types';
+import type {
+  MailingContentType,
+  MailingDetailResponse,
+  MailingResponse,
+} from '@/shared/api/types';
 import { formatDateTime } from '@/shared/lib/format';
-import { mailingStatusColor, mailingStatusLabel } from '@/shared/lib/mailings';
+import {
+  mailingContentSummary,
+  mailingStatusColor,
+  mailingStatusLabel,
+  mailingStatusOptions,
+} from '@/shared/lib/mailings';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import PageHeader from '@/shared/ui/PageHeader.vue';
 import TableSkeleton from '@/shared/ui/TableSkeleton.vue';
-import MailingDetailDrawer from '@/widgets/MailingDetailDrawer/MailingDetailDrawer.vue';
 import MailingFormModal from '@/widgets/MailingFormModal/MailingFormModal.vue';
 
 const PAGE_SIZE = 20;
 
+const CONTENT_OPTIONS: Array<{ value: MailingContentType; label: string }> = [
+  { value: 'products', label: 'Товары' },
+  { value: 'companies', label: 'Компании' },
+];
+
+const route = useRoute();
+const router = useRouter();
 const queryClient = useQueryClient();
-const page = ref(1);
 const formOpen = ref(false);
 const editingMailing = ref<MailingDetailResponse | null>(null);
-const detailOpen = ref(false);
-const selectedMailingId = ref<number | null>(null);
 
-const query = useQuery({
-  queryKey: computed(() => ['mailings', { page: page.value }]),
+function queryString(value: unknown): string {
+  if (Array.isArray(value)) {
+    const first: unknown = value[0];
+    return typeof first === 'string' ? first : '';
+  }
+  return typeof value === 'string' ? value : '';
+}
+
+function queryPositiveInt(value: unknown): number | undefined {
+  const raw = queryString(value);
+  if (!raw) return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
+}
+
+function normalizeQuery(query: Record<string, unknown>): Record<string, string> {
+  const normalized: Record<string, string> = {};
+  for (const [key, value] of Object.entries(query)) {
+    const text = queryString(value);
+    if (text) normalized[key] = text;
+  }
+  return normalized;
+}
+
+function queryMatches(current: Record<string, unknown>, desired: Record<string, string>): boolean {
+  const normalized = normalizeQuery(current);
+  const keys = new Set([...Object.keys(normalized), ...Object.keys(desired)]);
+  for (const key of keys) {
+    if ((normalized[key] ?? '') !== (desired[key] ?? '')) return false;
+  }
+  return true;
+}
+
+const searchInput = ref(queryString(route.query.q));
+const debouncedSearch = ref(searchInput.value);
+const statusFilter = ref<string | undefined>(queryString(route.query.status) || undefined);
+const contentTypeFilter = ref<MailingContentType | undefined>(
+  queryString(route.query.content_type) === 'companies'
+    ? 'companies'
+    : queryString(route.query.content_type) === 'products'
+      ? 'products'
+      : undefined,
+);
+const dateFrom = ref(queryString(route.query.date_from));
+const dateTo = ref(queryString(route.query.date_to));
+const sortBy = ref(queryString(route.query.sort_by) || 'created_at');
+const sortOrder = ref<'asc' | 'desc'>(queryString(route.query.sort_order) === 'asc' ? 'asc' : 'desc');
+const page = ref(queryPositiveInt(route.query.page) ?? 1);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+function desiredQuery(): Record<string, string> {
+  const query: Record<string, string> = {};
+  if (debouncedSearch.value) query.q = debouncedSearch.value;
+  if (statusFilter.value) query.status = statusFilter.value;
+  if (contentTypeFilter.value) query.content_type = contentTypeFilter.value;
+  if (dateFrom.value) query.date_from = dateFrom.value;
+  if (dateTo.value) query.date_to = dateTo.value;
+  if (sortBy.value && sortBy.value !== 'created_at') query.sort_by = sortBy.value;
+  if (sortOrder.value !== 'desc') query.sort_order = sortOrder.value;
+  if (page.value > 1) query.page = String(page.value);
+  return query;
+}
+
+function pushQuery(): void {
+  const desired = desiredQuery();
+  if (queryMatches(route.query, desired)) return;
+  void router.replace({ query: desired });
+}
+
+watch(
+  [debouncedSearch, statusFilter, contentTypeFilter, dateFrom, dateTo, sortBy, sortOrder, page],
+  () => {
+    pushQuery();
+  },
+);
+
+watch(
+  () => route.query,
+  (query) => {
+    if (queryMatches(query, desiredQuery())) return;
+    const nextSearch = queryString(query.q);
+    debouncedSearch.value = nextSearch;
+    searchInput.value = nextSearch;
+    statusFilter.value = queryString(query.status) || undefined;
+    const nextContent = queryString(query.content_type);
+    contentTypeFilter.value =
+      nextContent === 'companies' || nextContent === 'products' ? nextContent : undefined;
+    dateFrom.value = queryString(query.date_from);
+    dateTo.value = queryString(query.date_to);
+    sortBy.value = queryString(query.sort_by) || 'created_at';
+    sortOrder.value = queryString(query.sort_order) === 'asc' ? 'asc' : 'desc';
+    page.value = queryPositiveInt(query.page) ?? 1;
+  },
+);
+
+watch(searchInput, (value) => {
+  if (value === debouncedSearch.value) return;
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    debouncedSearch.value = value.trim();
+    page.value = 1;
+    searchTimer = undefined;
+  }, 320);
+});
+
+onBeforeUnmount(() => {
+  if (searchTimer) clearTimeout(searchTimer);
+});
+
+function setStatus(value: unknown): void {
+  statusFilter.value = typeof value === 'string' && value ? value : undefined;
+  page.value = 1;
+}
+
+function setContentType(value: unknown): void {
+  contentTypeFilter.value =
+    value === 'products' || value === 'companies' ? value : undefined;
+  page.value = 1;
+}
+
+function onDateChange(): void {
+  page.value = 1;
+}
+
+const COLUMN_SORT_FIELDS: Record<string, string> = {
+  id: 'id',
+  title: 'title',
+  status: 'status',
+  recipients: 'recipients_count',
+  author: 'created_by',
+  created_at: 'created_at',
+};
+
+interface TableSorter {
+  columnKey?: string;
+  order?: 'ascend' | 'descend' | null;
+}
+
+function onTableChange(
+  _pagination: unknown,
+  _filters: unknown,
+  sorter: TableSorter | TableSorter[],
+): void {
+  const active = Array.isArray(sorter) ? sorter[0] : sorter;
+  const field = active?.columnKey ? COLUMN_SORT_FIELDS[active.columnKey] : undefined;
+  if (!field || !active?.order) {
+    sortBy.value = 'created_at';
+    sortOrder.value = 'desc';
+  } else {
+    sortBy.value = field;
+    sortOrder.value = active.order === 'ascend' ? 'asc' : 'desc';
+  }
+  page.value = 1;
+}
+
+const hasActiveFilters = computed(
+  () =>
+    Boolean(
+      debouncedSearch.value ||
+        statusFilter.value ||
+        contentTypeFilter.value ||
+        dateFrom.value ||
+        dateTo.value,
+    ),
+);
+
+function resetFilters(): void {
+  if (searchTimer) {
+    clearTimeout(searchTimer);
+    searchTimer = undefined;
+  }
+  searchInput.value = '';
+  debouncedSearch.value = '';
+  statusFilter.value = undefined;
+  contentTypeFilter.value = undefined;
+  dateFrom.value = '';
+  dateTo.value = '';
+  page.value = 1;
+}
+
+const listQuery = useQuery({
+  queryKey: computed(() => [
+    'mailings',
+    {
+      q: debouncedSearch.value,
+      status: statusFilter.value ?? null,
+      content_type: contentTypeFilter.value ?? null,
+      date_from: dateFrom.value || null,
+      date_to: dateTo.value || null,
+      sort_by: sortBy.value,
+      sort_order: sortOrder.value,
+      page: page.value,
+    },
+  ]),
   queryFn: () =>
     fetchMailings({
+      q: debouncedSearch.value || undefined,
+      status: statusFilter.value,
+      content_type: contentTypeFilter.value,
+      date_from: dateFrom.value || undefined,
+      date_to: dateTo.value || undefined,
+      sort_by: sortBy.value,
+      sort_order: sortOrder.value,
       limit: PAGE_SIZE,
       offset: (page.value - 1) * PAGE_SIZE,
     }),
+  placeholderData: keepPreviousData,
 });
 
-const mailings = computed<MailingResponse[]>(() => query.data.value?.items ?? []);
-const total = computed(() => query.data.value?.total ?? 0);
-const initialLoading = computed(() => query.isPending.value && mailings.value.length === 0);
+const mailings = computed<MailingResponse[]>(() => listQuery.data.value?.items ?? []);
+const total = computed(() => listQuery.data.value?.total ?? 0);
+const initialLoading = computed(
+  () => listQuery.isPending.value && mailings.value.length === 0,
+);
 
-const columns: TableColumnsType<MailingResponse> = [
-  { title: 'ID', key: 'id', width: 70 },
-  { title: 'Рассылка', key: 'title', width: 300 },
-  { title: 'Статус', key: 'status', width: 160 },
-  { title: 'Получатели', key: 'recipients', width: 130 },
-  { title: 'Товары', key: 'items', width: 90, align: 'center' },
-  { title: 'Автор', key: 'author', width: 110 },
-  { title: 'Создана', key: 'created_at', width: 170 },
-];
+const statusOptions = computed(() => mailingStatusOptions());
+
+const columns = computed<TableColumnsType<MailingResponse>>(() => {
+  const sortOrderFor = (columnKey: string): 'ascend' | 'descend' | null => {
+    const field = COLUMN_SORT_FIELDS[columnKey];
+    if (!field || sortBy.value !== field) return null;
+    return sortOrder.value === 'asc' ? 'ascend' : 'descend';
+  };
+  const sortable = (columnKey: string) => ({
+    sorter: true,
+    sortDirections: ['ascend', 'descend'] as ('ascend' | 'descend')[],
+    sortOrder: sortOrderFor(columnKey),
+  });
+  return [
+    { title: 'ID', key: 'id', width: 80, ...sortable('id') },
+    { title: 'Рассылка', key: 'title', width: 300, ...sortable('title') },
+    { title: 'Статус', key: 'status', width: 150, ...sortable('status') },
+    { title: 'Получатели', key: 'recipients', width: 140, ...sortable('recipients') },
+    { title: 'Контент', key: 'content', width: 150 },
+    { title: 'Автор', key: 'author', width: 120, ...sortable('author') },
+    { title: 'Создана', key: 'created_at', width: 180, ...sortable('created_at') },
+  ];
+});
 
 function openCreate(): void {
   editingMailing.value = null;
@@ -53,26 +288,16 @@ function openCreate(): void {
 }
 
 function openDetail(mailing: MailingResponse): void {
-  selectedMailingId.value = mailing.id;
-  detailOpen.value = true;
-}
-
-function onEdit(mailing: MailingDetailResponse): void {
-  detailOpen.value = false;
-  editingMailing.value = mailing;
-  formOpen.value = true;
+  void router.push({ name: 'mailing-detail', params: { id: mailing.id } });
 }
 
 async function onSaved(saved: MailingDetailResponse): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: ['mailings'] });
   await queryClient.invalidateQueries({ queryKey: ['mailing', saved.id] });
-  if (saved.status === 'draft' && detailOpen.value) {
-    selectedMailingId.value = saved.id;
-  }
 }
 
-function onDeleted(): void {
-  selectedMailingId.value = null;
+function refresh(): void {
+  void listQuery.refetch();
 }
 
 function onPageChange(nextPage: number): void {
@@ -92,10 +317,10 @@ function customRow(record: MailingResponse) {
     <PageHeader
       eyebrow="Рассылки"
       title="Рассылки"
-      subtitle="История рассылок: получатели из Битрикс24 (mock), товары и результаты отправки"
+      subtitle="История рассылок: получатели из Битрикс24, товары, компании и результаты отправки"
     >
       <template #actions>
-        <a-button :loading="query.isFetching.value" @click="query.refetch()">
+        <a-button :loading="listQuery.isFetching.value" @click="refresh">
           <template #icon><ReloadOutlined /></template>
           Обновить
         </a-button>
@@ -106,20 +331,76 @@ function customRow(record: MailingResponse) {
       </template>
     </PageHeader>
 
+    <div class="pf-card pf-mailings__toolbar">
+      <div class="pf-mailings__filters">
+        <a-input
+          v-model:value="searchInput"
+          allow-clear
+          placeholder="Поиск по названию или теме"
+          class="pf-mailings__search"
+        >
+          <template #prefix><SearchOutlined /></template>
+        </a-input>
+        <a-select
+          :value="statusFilter"
+          :options="statusOptions"
+          placeholder="Все статусы"
+          allow-clear
+          show-search
+          option-filter-prop="label"
+          class="pf-mailings__select"
+          @update:value="setStatus"
+        />
+        <a-select
+          :value="contentTypeFilter"
+          :options="CONTENT_OPTIONS"
+          placeholder="Весь контент"
+          allow-clear
+          class="pf-mailings__select"
+          @update:value="setContentType"
+        />
+        <div class="pf-mailings__dates">
+          <a-input
+            v-model:value="dateFrom"
+            type="date"
+            placeholder="Дата с"
+            class="pf-mailings__date"
+            @change="onDateChange"
+          />
+          <span class="pf-muted">—</span>
+          <a-input
+            v-model:value="dateTo"
+            type="date"
+            placeholder="Дата по"
+            class="pf-mailings__date"
+            @change="onDateChange"
+          />
+        </div>
+        <a-button
+          class="pf-mailings__reset"
+          :disabled="!hasActiveFilters"
+          @click="resetFilters"
+        >
+          <template #icon><ClearOutlined /></template>
+          Сбросить
+        </a-button>
+      </div>
+    </div>
+
     <div v-if="initialLoading" class="pf-card">
       <TableSkeleton :rows="5" />
     </div>
 
-    <div v-else-if="query.isError.value && mailings.length === 0" class="pf-card">
+    <div v-else-if="listQuery.isError.value && mailings.length === 0" class="pf-card">
       <ErrorState
         title="Не удалось загрузить рассылки"
-        :description="getErrorMessage(query.error.value)"
-        @retry="query.refetch()"
+        :description="getErrorMessage(listQuery.error.value)"
+        @retry="listQuery.refetch()"
       />
     </div>
 
     <div v-else class="pf-mailings pf-card">
-      <a-spin :spinning="query.isFetching.value">
+      <a-spin :spinning="listQuery.isFetching.value">
         <a-table
           v-if="mailings.length > 0"
           :columns="columns"
@@ -127,7 +408,8 @@ function customRow(record: MailingResponse) {
           :pagination="false"
           :custom-row="customRow"
           row-key="id"
-          :scroll="{ x: 1050 }"
+          :scroll="{ x: 1100 }"
+          @change="onTableChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'id'">
@@ -150,8 +432,8 @@ function customRow(record: MailingResponse) {
             <template v-else-if="column.key === 'recipients'">
               <span>{{ record.sent_count }} / {{ record.recipients_count }}</span>
             </template>
-            <template v-else-if="column.key === 'items'">
-              <span>{{ record.items_count }}</span>
+            <template v-else-if="column.key === 'content'">
+              <span>{{ mailingContentSummary(record) }}</span>
             </template>
             <template v-else-if="column.key === 'author'">
               <span>{{ record.created_by ?? '—' }}</span>
@@ -163,9 +445,20 @@ function customRow(record: MailingResponse) {
         </a-table>
 
         <EmptyState
+          v-else-if="hasActiveFilters"
+          title="Ничего не найдено"
+          description="Попробуйте изменить фильтры или сбросить поисковый запрос."
+        >
+          <a-button @click="resetFilters">
+            <template #icon><ClearOutlined /></template>
+            Сбросить фильтры
+          </a-button>
+        </EmptyState>
+
+        <EmptyState
           v-else
           title="Рассылок пока нет"
-          description="Создайте первую рассылку: выберите получателей из Битрикс24 (mock) и добавьте товары."
+          description="Создайте первую рассылку: выберите получателей из Битрикс24 и добавьте товары или компании."
         >
           <a-button type="primary" @click="openCreate">Создать рассылку</a-button>
         </EmptyState>
@@ -188,17 +481,48 @@ function customRow(record: MailingResponse) {
       :mailing="editingMailing"
       @saved="onSaved"
     />
-
-    <MailingDetailDrawer
-      v-model:open="detailOpen"
-      :mailing-id="selectedMailingId"
-      @edit="onEdit"
-      @deleted="onDeleted"
-    />
   </div>
 </template>
 
 <style scoped lang="scss">
+.pf-mailings__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.pf-mailings__filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pf-mailings__search {
+  width: 280px;
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+.pf-mailings__select {
+  width: 170px;
+}
+
+.pf-mailings__dates {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pf-mailings__date {
+  width: 140px;
+}
+
+.pf-mailings__reset {
+  margin-left: auto;
+}
+
 .pf-mailings {
   overflow: hidden;
 }
@@ -264,5 +588,26 @@ function customRow(record: MailingResponse) {
   padding: 14px 18px;
   border-top: 1px solid var(--pf-border);
   flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .pf-mailings__search,
+  .pf-mailings__select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .pf-mailings__reset {
+    margin-left: 0;
+  }
+
+  .pf-mailings__dates {
+    width: 100%;
+  }
+
+  .pf-mailings__date {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 </style>

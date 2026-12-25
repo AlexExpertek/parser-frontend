@@ -270,6 +270,8 @@ export type MailingStatus =
 
 export type MailingAction = 'send' | 'draft';
 
+export type MailingContentType = 'products' | 'companies';
+
 export interface BitrixRecipient {
   id: number;
   bitrix_id: string;
@@ -282,8 +284,10 @@ export interface MailingCreateRequest {
   title: string;
   subject: string;
   body?: string | null;
+  content_type: MailingContentType;
   recipient_ids: number[];
   item_ids: number[];
+  company_ids: number[];
   action: MailingAction;
 }
 
@@ -308,6 +312,18 @@ export interface MailingProductItem {
   characteristics: Record<string, unknown>;
 }
 
+export interface MailingCompanySnapshot {
+  id: number;
+  company_id: number | null;
+  position: number;
+  name: string;
+  inn: string | null;
+  website: string | null;
+  region: string | null;
+  emails: string[];
+  phones: string[];
+}
+
 export interface MailingLog {
   id: number;
   level: string;
@@ -320,6 +336,7 @@ export interface MailingResponse {
   title: string;
   subject: string;
   body: string | null;
+  content_type: MailingContentType;
   status: MailingStatus;
   created_by: string | null;
   created_at: string;
@@ -331,11 +348,13 @@ export interface MailingResponse {
   error_count: number;
   error_message: string | null;
   items_count: number;
+  companies_count: number;
 }
 
 export interface MailingDetailResponse extends MailingResponse {
   recipients: MailingRecipient[];
   items: MailingProductItem[];
+  companies: MailingCompanySnapshot[];
   logs: MailingLog[];
 }
 

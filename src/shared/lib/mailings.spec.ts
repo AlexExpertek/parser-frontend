@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  mailingContentSummary,
   mailingStatusColor,
   mailingStatusLabel,
   mailingStatusOptions,
@@ -10,7 +11,7 @@ import {
 describe('mailings lib', () => {
   it('maps mailing statuses to Russian labels', () => {
     expect(mailingStatusLabel('draft')).toBe('Черновик');
-    expect(mailingStatusLabel('completed')).toBe('Отправлено (mock)');
+    expect(mailingStatusLabel('completed')).toBe('Отправлено');
     expect(mailingStatusLabel('failed')).toBe('Ошибка');
     expect(mailingStatusLabel('unknown')).toBe('unknown');
   });
@@ -33,5 +34,17 @@ describe('mailings lib', () => {
     expect(recipientStatusLabel('sent')).toBe('Отправлено');
     expect(recipientStatusLabel('pending')).toBe('Ожидает');
     expect(recipientStatusLabel('failed')).toBe('Ошибка');
+  });
+
+  it('summarizes mailing content type', () => {
+    expect(
+      mailingContentSummary({ content_type: 'products', items_count: 2, companies_count: 0 }),
+    ).toBe('Товары: 2');
+    expect(
+      mailingContentSummary({ content_type: 'companies', items_count: 0, companies_count: 3 }),
+    ).toBe('Компании: 3');
+    expect(
+      mailingContentSummary({ content_type: 'companies', items_count: 0, companies_count: 0 }),
+    ).toBe('Компании: —');
   });
 });

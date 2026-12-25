@@ -12,10 +12,15 @@ import {
 } from '@/shared/api';
 import type {
   MailingAction,
+  MailingContentType,
   MailingCreateRequest,
   MailingDetailResponse,
 } from '@/shared/api/types';
-import type { PickedMailingProduct } from '@/shared/lib/mailings';
+import type {
+  PickedMailingCompany,
+  PickedMailingProduct,
+} from '@/shared/lib/mailings';
+import MailingCompaniesPicker from '@/widgets/MailingCompaniesPicker/MailingCompaniesPicker.vue';
 import MailingProductsPicker from '@/widgets/MailingProductsPicker/MailingProductsPicker.vue';
 
 const props = defineProps<{
@@ -32,11 +37,14 @@ const form = reactive({
   title: '',
   subject: '',
   body: '',
+  content_type: 'products' as MailingContentType,
 });
 const selectedRecipientIds = ref<number[]>([]);
 const pendingBitrixIds = ref<string[] | null>(null);
 const selectedProducts = ref<PickedMailingProduct[]>([]);
+const selectedCompanies = ref<PickedMailingCompany[]>([]);
 const pickerOpen = ref(false);
+const companiesPickerOpen = ref(false);
 const savingAction = ref<MailingAction | null>(null);
 
 const isEdit = computed(() => Boolean(props.mailing));
@@ -73,21 +81,34 @@ watch(
     form.title = mailing?.title ?? '';
     form.subject = mailing?.subject ?? '';
     form.body = mailing?.body ?? '';
+    form.content_type = mailing?.content_type ?? 'products';
     selectedRecipientIds.value = [];
     pendingBitrixIds.value = mailing
       ? mailing.recipients.map((recipient) => recipient.bitrix_id)
       : null;
     applyPendingRecipients();
-    selectedProducts.value = mailing
-      ? mailing.items
-          .filter((item) => item.item_id !== null)
-          .map((item) => ({
-            id: item.item_id as number,
-            name: item.name ?? `Товар #${item.item_id}`,
-            article: item.article,
-            url: item.url,
-          }))
-      : [];
+    selectedProducts.value =
+      mailing && mailing.content_type === 'products'
+        ? mailing.items
+            .filter((item) => item.item_id !== null)
+            .map((item) => ({
+              id: item.item_id as number,
+              name: item.name ?? `Товар #${item.item_id}`,
+              article: item.article,
+              url: item.url,
+            }))
+        : [];
+    selectedCompanies.value =
+      mailing && mailing.content_type === 'companies'
+        ? mailing.companies
+            .filter((company) => company.company_id !== null)
+            .map((company) => ({
+              id: company.company_id as number,
+              name: company.name,
+              inn: company.inn,
+              website: company.website,
+            }))
+        : [];
   },
   { immediate: true },
 );
@@ -135,6 +156,18 @@ function removeProduct(productId: number): void {
   selectedProducts.value = selectedProducts.value.filter((product) => product.id !== productId);
 }
 
+function openCompaniesPicker(): void {
+  companiesPickerOpen.value = true;
+}
+
+function onCompaniesConfirm(companies: PickedMailingCompany[]): void {
+  selectedCompanies.value = companies;
+}
+
+function removeCompany(companyId: number): void {
+  selectedCompanies.value = selectedCompanies.value.filter((company) => company.id !== companyId);
+}
+
 function close(): void {
   if (saving.value) return;
   emit('update:open', false);
@@ -160,8 +193,16 @@ async function submit(action: MailingAction): Promise<void> {
     title,
     subject,
     body: form.body.trim() || null,
+    content_type: form.content_type,
     recipient_ids: [...selectedRecipientIds.value],
-    item_ids: selectedProducts.value.map((product) => product.id),
+    item_ids:
+      form.content_type === 'products'
+        ? selectedProducts.value.map((product) => product.id)
+        : [],
+    company_ids:
+      form.content_type === 'companies'
+        ? selectedCompanies.value.map((company) => company.id)
+        : [],
     action,
   };
   savingAction.value = action;
@@ -221,9 +262,21 @@ async function submit(action: MailingAction): Promise<void> {
         />
       </label>
 
+      <div class="pf-mailing-form__field">
+        <span>Что отправить в рассылке</span>
+        <a-radio-group
+          v-model:value="form.content_type"
+          :disabled="saving"
+          button-style="solid"
+        >
+          <a-radio-button value="products">Товары</a-radio-button>
+          <a-radio-button value="companies">Компании</a-radio-button>
+        </a-radio-group>
+      </div>
+
       <section class="pf-mailing-form__section">
         <div class="pf-mailing-form__section-head">
-          <span>Получатели из Битрикс24 <small>(mock)</small></span>
+          <span>Получатели из Битрикс24</span>
           <a-checkbox
             :checked="allRecipientsSelected"
             :indeterminate="someRecipientsSelected"
@@ -267,7 +320,7 @@ async function submit(action: MailingAction): Promise<void> {
         </small>
       </section>
 
-      <section class="pf-mailing-form__section">
+      <section v-if="form.content_type === 'products'" class="pf-mailing-form__section">
         <div class="pf-mailing-form__section-head">
           <span>Товары в рассылке</span>
           <a-button :disabled="saving" @click="openPicker">
@@ -305,6 +358,46 @@ async function submit(action: MailingAction): Promise<void> {
           Товары не выбраны — можно отправить текстовую рассылку.
         </div>
       </section>
+
+      <section v-else class="pf-mailing-form__section">
+        <div class="pf-mailing-form__section-head">
+          <span>Компании в рассылке</span>
+          <a-button :disabled="saving" @click="openCompaniesPicker">
+            <template #icon><PlusOutlined /></template>
+            Добавить компании
+          </a-button>
+        </div>
+
+        <div v-if="selectedCompanies.length > 0" class="pf-mailing-form__products">
+          <div
+            v-for="company in selectedCompanies"
+            :key="company.id"
+            class="pf-mailing-form__product"
+          >
+            <div class="pf-mailing-form__product-text">
+              <strong>{{ company.name }}</strong>
+              <span class="pf-muted">
+                {{ company.inn ? `ИНН ${company.inn}` : 'ИНН не указан' }}
+                <template v-if="company.website"> · {{ company.website }}</template>
+              </span>
+            </div>
+            <a-button
+              type="text"
+              danger
+              size="small"
+              title="Убрать компанию"
+              aria-label="Убрать компанию"
+              :disabled="saving"
+              @click="removeCompany(company.id)"
+            >
+              <template #icon><DeleteOutlined /></template>
+            </a-button>
+          </div>
+        </div>
+        <div v-else class="pf-mailing-form__empty">
+          Компании не выбраны — можно отправить текстовую рассылку.
+        </div>
+      </section>
     </div>
 
     <template #footer>
@@ -330,6 +423,12 @@ async function submit(action: MailingAction): Promise<void> {
       v-model:open="pickerOpen"
       :selected="selectedProducts"
       @confirm="onProductsConfirm"
+    />
+
+    <MailingCompaniesPicker
+      v-model:open="companiesPickerOpen"
+      :selected="selectedCompanies"
+      @confirm="onCompaniesConfirm"
     />
   </a-modal>
 </template>
