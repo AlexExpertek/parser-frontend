@@ -94,14 +94,22 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore();
 
   if (to.meta.public) {
-    if (to.name === 'login' && auth.isAuthenticated) {
-      return { name: 'tasks' };
+    if (to.name === 'login') {
+      if (!auth.isAuthenticated) {
+        await auth.restoreSession();
+      }
+      if (auth.isAuthenticated) {
+        return { name: 'tasks' };
+      }
     }
     return true;
   }
 
   if (!auth.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } };
+    await auth.restoreSession();
+    if (!auth.isAuthenticated) {
+      return { name: 'login', query: { redirect: to.fullPath } };
+    }
   }
 
   try {

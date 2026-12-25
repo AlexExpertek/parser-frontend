@@ -10,3 +10,12 @@ export const fetchMe = async (): Promise<User> => {
   const response = await api.get<User>('/auth/me');
   return response.data;
 };
+
+export const refreshSession = async (): Promise<TokenResponse> => {
+  const response = await api.post<TokenResponse>('/auth/refresh');
+  return response.data;
+};
+
+export const logout = async (): Promise<void> => {
+  await api.post('/auth/logout');
+};

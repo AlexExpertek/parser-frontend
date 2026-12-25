@@ -70,7 +70,7 @@ watch(
 );
 
 const logout = (): void => {
-  auth.logout();
+  void auth.logout();
   message.success('Вы вышли из системы');
   void router.push({ name: 'login' });
 };

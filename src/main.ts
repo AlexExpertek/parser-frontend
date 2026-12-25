@@ -32,9 +32,15 @@ app.use(router);
 app.use(Antd);
 app.use(VueQueryPlugin, { queryClient });
 
+try {
+  localStorage.removeItem('pf_remembered_login');
+} catch {
+  // localStorage unavailable
+}
+
 window.addEventListener('pf:unauthorized', () => {
   const auth = useAuthStore(pinia);
-  auth.logout();
+  void auth.logout();
   if (router.currentRoute.value.name !== 'login') {
     void router.push({ name: 'login' });
   }

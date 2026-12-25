@@ -16,6 +16,7 @@ const form = reactive({
   username: '',
   password: '',
 });
+const rememberSession = ref(false);
 const loading = ref(false);
 const errorText = ref('');
 
@@ -24,8 +25,9 @@ const handleSubmit = async (): Promise<void> => {
   loading.value = true;
   errorText.value = '';
   try {
-    await auth.login(form.username.trim(), form.password);
-    message.success('Добро пожаловать в админку');
+    const username = form.username.trim();
+    await auth.login(username, form.password, rememberSession.value);
+    message.success('Добро пожаловать');
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
       ? route.query.redirect
       : '/tasks';
@@ -87,6 +89,7 @@ const handleSubmit = async (): Promise<void> => {
         </a-form-item>
 
         <a-form-item
+          class="pf-login__password"
           label="Пароль"
           name="password"
           :rules="[{ required: true, message: 'Введите пароль' }]"
@@ -99,6 +102,10 @@ const handleSubmit = async (): Promise<void> => {
           >
             <template #prefix><LockOutlined /></template>
           </a-input-password>
+        </a-form-item>
+
+        <a-form-item class="pf-login__remember">
+          <a-checkbox v-model:checked="rememberSession">Сохранить вход</a-checkbox>
         </a-form-item>
 
         <a-button type="primary" html-type="submit" size="large" block :loading="loading">
@@ -199,6 +206,23 @@ const handleSubmit = async (): Promise<void> => {
 
 .pf-login__alert {
   border-radius: 11px;
+}
+
+.pf-login__password {
+  margin-bottom: 12px;
+}
+
+.pf-login__remember {
+  margin-bottom: 8px;
+
+  :deep(.ant-form-item-control-input) {
+    min-height: 22px;
+  }
+
+  :deep(.ant-checkbox-wrapper) {
+    font-size: 13px;
+    color: var(--pf-text-2);
+  }
 }
 
 .pf-login__form {

@@ -96,7 +96,7 @@ describe('LoginPage', () => {
     await submitForm(wrapper);
 
     await vi.waitFor(() => {
-      expect(mocks.login).toHaveBeenCalledWith('admin', 'secret');
+      expect(mocks.login).toHaveBeenCalledWith('admin', 'secret', false);
       expect(mocks.replace).toHaveBeenCalledWith('/sources');
     });
   });
