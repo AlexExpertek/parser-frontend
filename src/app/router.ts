@@ -22,6 +22,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Задачи' },
       },
       {
+        path: 'monitoring',
+        name: 'monitoring',
+        component: () => import('@/pages/MonitoringPage/MonitoringPage.vue'),
+        meta: { title: 'Мониторинг', superadminOnly: true },
+      },
+      {
         path: 'companies',
         name: 'companies',
         component: () => import('@/pages/CompaniesPage/CompaniesPage.vue'),
@@ -116,6 +122,10 @@ router.beforeEach(async (to) => {
     await auth.ensureUser();
   } catch {
     return { name: 'login' };
+  }
+
+  if (to.meta.superadminOnly && !auth.isSuperadmin) {
+    return { name: 'tasks' };
   }
 
   return true;

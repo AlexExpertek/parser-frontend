@@ -7,6 +7,7 @@ import {
   ApartmentOutlined,
   BankOutlined,
   CloseOutlined,
+  DashboardOutlined,
   GlobalOutlined,
   LogoutOutlined,
   MailOutlined,
@@ -23,6 +24,7 @@ interface NavItem {
   label: string;
   to: string;
   icon: Component;
+  superadminOnly?: boolean;
 }
 
 const navItems: NavItem[] = [
@@ -33,6 +35,13 @@ const navItems: NavItem[] = [
   { key: 'mailings', label: 'Рассылки', to: '/mailings', icon: MailOutlined },
   { key: 'sources', label: 'Источники', to: '/sources', icon: GlobalOutlined },
   { key: 'search-settings', label: 'Настройки поиска', to: '/search-settings', icon: SettingOutlined },
+  {
+    key: 'monitoring',
+    label: 'Мониторинг',
+    to: '/monitoring',
+    icon: DashboardOutlined,
+    superadminOnly: true,
+  },
 ];
 
 const route = useRoute();
@@ -40,8 +49,13 @@ const router = useRouter();
 const auth = useAuthStore();
 const mobileOpen = ref(false);
 
+const visibleNavItems = computed(() =>
+  navItems.filter((item) => !item.superadminOnly || auth.isSuperadmin),
+);
+
 const activeKey = computed(() => {
   if (route.path.startsWith('/tasks')) return 'tasks';
+  if (route.path.startsWith('/monitoring')) return 'monitoring';
   if (route.path.startsWith('/companies')) return 'companies';
   if (route.path.startsWith('/products')) return 'products';
   if (route.path.startsWith('/industries')) return 'industries';
@@ -95,7 +109,7 @@ const logout = (): void => {
 
       <nav class="pf-sidebar__nav" aria-label="Основная навигация">
         <router-link
-          v-for="item in navItems"
+          v-for="item in visibleNavItems"
           :key="item.key"
           :to="item.to"
           class="pf-sidebar__link"

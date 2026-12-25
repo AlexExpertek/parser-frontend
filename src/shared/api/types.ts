@@ -366,3 +366,88 @@ export interface MailingListResponse {
   limit: number;
   offset: number;
 }
+
+export interface MonitoringCheck {
+  key: string;
+  name: string;
+  status: 'ok' | 'error';
+  detail: string | null;
+}
+
+export interface MonitoringSystem {
+  status: 'ok' | 'degraded';
+  checks: MonitoringCheck[];
+  queue_size: number;
+}
+
+export interface MonitoringPeriodStats {
+  runs_total: number;
+  runs_completed: number;
+  runs_failed: number;
+  runs_cancelled: number;
+  runs_active: number;
+  pages_processed: number;
+  items_found: number;
+  errors_count: number;
+  avg_duration_seconds: number | null;
+}
+
+export interface MonitoringActiveTask {
+  id: number;
+  kind: RunKind;
+  status: RunStatus;
+  trigger: string;
+  pages_processed: number;
+  items_found: number;
+  errors_count: number;
+  created_at: string;
+  started_at: string | null;
+  last_log_at: string | null;
+  stale: boolean;
+}
+
+export interface MonitoringLogEntry {
+  id: number;
+  run_id: number;
+  level: LogLevel;
+  message: string;
+  created_at: string;
+}
+
+export interface MonitoringVolumes {
+  items_total: number;
+  items_24h: number;
+  items_7d: number;
+  companies_total: number;
+  companies_24h: number;
+  companies_7d: number;
+  mailings_total: number;
+  mailings_draft: number;
+  mailings_sent: number;
+  mailings_errors: number;
+}
+
+export interface MonitoringSourceProblem {
+  id: number;
+  key: string;
+  name: string;
+  items_total: number;
+  last_item_at: string | null;
+}
+
+export interface MonitoringSources {
+  total: number;
+  enabled: number;
+  without_items_7d: MonitoringSourceProblem[];
+}
+
+export interface MonitoringOverviewResponse {
+  generated_at: string;
+  system: MonitoringSystem;
+  active_tasks: MonitoringActiveTask[];
+  stats_24h: MonitoringPeriodStats;
+  stats_7d: MonitoringPeriodStats;
+  recent_errors: MonitoringLogEntry[];
+  volumes: MonitoringVolumes;
+  sources: MonitoringSources;
+}
