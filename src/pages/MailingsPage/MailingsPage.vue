@@ -13,7 +13,7 @@ import {
 
 import { fetchMailings, getErrorMessage } from '@/shared/api';
 import type {
-  MailingContentType,
+  MailingContentFilter,
   MailingDetailResponse,
   MailingResponse,
 } from '@/shared/api/types';
@@ -32,9 +32,10 @@ import MailingFormModal from '@/widgets/MailingFormModal/MailingFormModal.vue';
 
 const PAGE_SIZE = 20;
 
-const CONTENT_OPTIONS: Array<{ value: MailingContentType; label: string }> = [
-  { value: 'products', label: 'Товары' },
-  { value: 'companies', label: 'Компании' },
+const CONTENT_OPTIONS: Array<{ value: MailingContentFilter; label: string }> = [
+  { value: 'products', label: 'С товарами' },
+  { value: 'companies', label: 'С компаниями' },
+  { value: 'both', label: 'Товары и компании' },
 ];
 
 const route = useRoute();
@@ -79,12 +80,11 @@ function queryMatches(current: Record<string, unknown>, desired: Record<string, 
 const searchInput = ref(queryString(route.query.q));
 const debouncedSearch = ref(searchInput.value);
 const statusFilter = ref<string | undefined>(queryString(route.query.status) || undefined);
-const contentTypeFilter = ref<MailingContentType | undefined>(
-  queryString(route.query.content_type) === 'companies'
-    ? 'companies'
-    : queryString(route.query.content_type) === 'products'
-      ? 'products'
-      : undefined,
+const rawContentQuery = queryString(route.query.content);
+const contentFilter = ref<MailingContentFilter | undefined>(
+  rawContentQuery === 'companies' || rawContentQuery === 'products' || rawContentQuery === 'both'
+    ? rawContentQuery
+    : undefined,
 );
 const dateFrom = ref(queryString(route.query.date_from));
 const dateTo = ref(queryString(route.query.date_to));
@@ -97,7 +97,7 @@ function desiredQuery(): Record<string, string> {
   const query: Record<string, string> = {};
   if (debouncedSearch.value) query.q = debouncedSearch.value;
   if (statusFilter.value) query.status = statusFilter.value;
-  if (contentTypeFilter.value) query.content_type = contentTypeFilter.value;
+  if (contentFilter.value) query.content = contentFilter.value;
   if (dateFrom.value) query.date_from = dateFrom.value;
   if (dateTo.value) query.date_to = dateTo.value;
   if (sortBy.value && sortBy.value !== 'created_at') query.sort_by = sortBy.value;
@@ -113,7 +113,7 @@ function pushQuery(): void {
 }
 
 watch(
-  [debouncedSearch, statusFilter, contentTypeFilter, dateFrom, dateTo, sortBy, sortOrder, page],
+  [debouncedSearch, statusFilter, contentFilter, dateFrom, dateTo, sortBy, sortOrder, page],
   () => {
     pushQuery();
   },
@@ -127,9 +127,11 @@ watch(
     debouncedSearch.value = nextSearch;
     searchInput.value = nextSearch;
     statusFilter.value = queryString(query.status) || undefined;
-    const nextContent = queryString(query.content_type);
-    contentTypeFilter.value =
-      nextContent === 'companies' || nextContent === 'products' ? nextContent : undefined;
+    const nextContent = queryString(query.content);
+    contentFilter.value =
+      nextContent === 'companies' || nextContent === 'products' || nextContent === 'both'
+        ? nextContent
+        : undefined;
     dateFrom.value = queryString(query.date_from);
     dateTo.value = queryString(query.date_to);
     sortBy.value = queryString(query.sort_by) || 'created_at';
@@ -157,9 +159,9 @@ function setStatus(value: unknown): void {
   page.value = 1;
 }
 
-function setContentType(value: unknown): void {
-  contentTypeFilter.value =
-    value === 'products' || value === 'companies' ? value : undefined;
+function setContentFilter(value: unknown): void {
+  contentFilter.value =
+    value === 'products' || value === 'companies' || value === 'both' ? value : undefined;
   page.value = 1;
 }
 
@@ -203,7 +205,7 @@ const hasActiveFilters = computed(
     Boolean(
       debouncedSearch.value ||
         statusFilter.value ||
-        contentTypeFilter.value ||
+        contentFilter.value ||
         dateFrom.value ||
         dateTo.value,
     ),
@@ -217,7 +219,7 @@ function resetFilters(): void {
   searchInput.value = '';
   debouncedSearch.value = '';
   statusFilter.value = undefined;
-  contentTypeFilter.value = undefined;
+  contentFilter.value = undefined;
   dateFrom.value = '';
   dateTo.value = '';
   page.value = 1;
@@ -229,7 +231,7 @@ const listQuery = useQuery({
     {
       q: debouncedSearch.value,
       status: statusFilter.value ?? null,
-      content_type: contentTypeFilter.value ?? null,
+      content: contentFilter.value ?? null,
       date_from: dateFrom.value || null,
       date_to: dateTo.value || null,
       sort_by: sortBy.value,
@@ -241,7 +243,7 @@ const listQuery = useQuery({
     fetchMailings({
       q: debouncedSearch.value || undefined,
       status: statusFilter.value,
-      content_type: contentTypeFilter.value,
+      content: contentFilter.value,
       date_from: dateFrom.value || undefined,
       date_to: dateTo.value || undefined,
       sort_by: sortBy.value,
@@ -352,12 +354,12 @@ function customRow(record: MailingResponse) {
           @update:value="setStatus"
         />
         <a-select
-          :value="contentTypeFilter"
+          :value="contentFilter"
           :options="CONTENT_OPTIONS"
-          placeholder="Весь контент"
+          placeholder="Любой контент"
           allow-clear
           class="pf-mailings__select"
-          @update:value="setContentType"
+          @update:value="setContentFilter"
         />
         <div class="pf-mailings__dates">
           <a-input

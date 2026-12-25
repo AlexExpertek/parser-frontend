@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
+import { message } from 'ant-design-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 import { ClearOutlined, SearchOutlined } from '@ant-design/icons-vue';
 
-import { productDisplayName, ScoreBadge } from '@/entities/product';
+import { productDisplayName } from '@/entities/product';
 import { fetchIndustries, fetchItems, getErrorMessage } from '@/shared/api';
 import type { ItemResponse } from '@/shared/api/types';
 import { flattenIndustryOptions } from '@/shared/lib/industries';
@@ -30,6 +31,8 @@ const searchInput = ref('');
 const debouncedSearch = ref('');
 const industryFilter = ref<number | undefined>(undefined);
 const page = ref(1);
+const selectingAll = ref(false);
+const selectAllChecked = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 watch(
@@ -41,6 +44,7 @@ watch(
     debouncedSearch.value = '';
     industryFilter.value = undefined;
     page.value = 1;
+    selectAllChecked.value = false;
   },
   { immediate: true },
 );
@@ -50,6 +54,7 @@ watch(searchInput, (value) => {
   searchTimer = setTimeout(() => {
     debouncedSearch.value = value.trim();
     page.value = 1;
+    selectAllChecked.value = false;
   }, 320);
 });
 
@@ -59,6 +64,7 @@ onBeforeUnmount(() => {
 
 watch([industryFilter], () => {
   page.value = 1;
+  selectAllChecked.value = false;
 });
 
 const itemsQuery = useQuery({
@@ -102,7 +108,6 @@ const columns: TableColumnsType<ItemResponse> = [
   { title: '', key: 'select', width: 44, align: 'center' },
   { title: 'Товар', key: 'name', width: 330 },
   { title: 'Артикул', key: 'article', width: 120 },
-  { title: 'Скоринг, б.', key: 'score', width: 100, align: 'center' },
 ];
 
 function isSelected(itemId: number): boolean {
@@ -115,7 +120,6 @@ function toPicked(item: ItemResponse): PickedMailingProduct {
     name: productDisplayName(item),
     article: item.article,
     url: item.url,
-    score: item.score,
   };
 }
 
@@ -125,25 +129,47 @@ function toggleItem(item: ItemResponse, checked: boolean): void {
       selectedItems.value = [...selectedItems.value, toPicked(item)];
     }
   } else {
+    selectAllChecked.value = false;
     selectedItems.value = selectedItems.value.filter((entry) => entry.id !== item.id);
   }
 }
 
-function togglePage(checked: boolean): void {
-  if (checked) {
-    const additions = items.value.filter((item) => !isSelected(item.id)).map(toPicked);
-    if (additions.length > 0) {
-      selectedItems.value = [...selectedItems.value, ...additions];
-    }
-  } else {
-    const pageIds = new Set(items.value.map((item) => item.id));
-    selectedItems.value = selectedItems.value.filter((entry) => !pageIds.has(entry.id));
+async function loadAllFiltered(): Promise<ItemResponse[]> {
+  const all: ItemResponse[] = [];
+  const limit = 500;
+  let offset = 0;
+  while (true) {
+    const response = await fetchItems({
+      q: debouncedSearch.value || undefined,
+      industry_id: industryFilter.value,
+      limit,
+      offset,
+    });
+    all.push(...response.items);
+    offset += response.items.length;
+    if (response.items.length === 0 || offset >= response.total) break;
   }
+  return all;
 }
 
-const allOnPageSelected = computed(
-  () => items.value.length > 0 && items.value.every((item) => isSelected(item.id)),
-);
+async function toggleAll(checked: boolean): Promise<void> {
+  if (!checked) {
+    selectedItems.value = [];
+    selectAllChecked.value = false;
+    return;
+  }
+  if (selectingAll.value) return;
+  selectingAll.value = true;
+  try {
+    const all = await loadAllFiltered();
+    selectedItems.value = all.map(toPicked);
+    selectAllChecked.value = true;
+  } catch (error) {
+    message.error(getErrorMessage(error));
+  } finally {
+    selectingAll.value = false;
+  }
+}
 
 const hasFilters = computed(
   () => Boolean(debouncedSearch.value || industryFilter.value !== undefined),
@@ -154,6 +180,7 @@ function resetFilters(): void {
   debouncedSearch.value = '';
   industryFilter.value = undefined;
   page.value = 1;
+  selectAllChecked.value = false;
 }
 
 function onPageChange(nextPage: number): void {
@@ -205,11 +232,11 @@ function confirm(): void {
 
       <div class="pf-mailing-picker__select-all">
         <a-checkbox
-          :checked="allOnPageSelected"
-          :disabled="items.length === 0"
-          @update:checked="togglePage"
+          :checked="selectAllChecked"
+          :disabled="total === 0 || selectingAll"
+          @update:checked="toggleAll"
         >
-          Выбрать всех на странице
+          {{ selectingAll ? 'Загрузка…' : 'Выбрать всех' }}
         </a-checkbox>
       </div>
 
@@ -230,7 +257,7 @@ function confirm(): void {
           :data-source="items"
           :pagination="false"
           row-key="id"
-          :scroll="{ x: 620 }"
+          :scroll="{ x: 520 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'select'">
@@ -250,9 +277,6 @@ function confirm(): void {
             <template v-else-if="column.key === 'article'">
               <span v-if="record.article" class="pf-mono">{{ record.article }}</span>
               <span v-else class="pf-muted">—</span>
-            </template>
-            <template v-else-if="column.key === 'score'">
-              <ScoreBadge :score="record.score" />
             </template>
           </template>
         </a-table>

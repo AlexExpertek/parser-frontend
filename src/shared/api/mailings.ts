@@ -1,7 +1,7 @@
 import { api } from './client';
 import type {
   BitrixRecipient,
-  MailingContentType,
+  MailingContentFilter,
   MailingCreateRequest,
   MailingDetailResponse,
   MailingListResponse,
@@ -12,7 +12,7 @@ export interface MailingsQuery {
   offset?: number;
   q?: string;
   status?: string;
-  content_type?: MailingContentType;
+  content?: MailingContentFilter;
   date_from?: string;
   date_to?: string;
   sort_by?: string;

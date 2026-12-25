@@ -129,7 +129,7 @@ function setBoostWeight(value: unknown): void {
         </div>
       </div>
       <p class="pf-search-editor__hint">
-        Вес — положительное число. Чем выше, тем больше вклад фразы в скоринг (баллы).
+        Вес — положительное число. Чем выше, тем больше вклад фразы при поиске.
       </p>
     </section>
 

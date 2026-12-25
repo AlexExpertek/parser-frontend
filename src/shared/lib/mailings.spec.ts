@@ -36,15 +36,12 @@ describe('mailings lib', () => {
     expect(recipientStatusLabel('failed')).toBe('Ошибка');
   });
 
-  it('summarizes mailing content type', () => {
-    expect(
-      mailingContentSummary({ content_type: 'products', items_count: 2, companies_count: 0 }),
-    ).toBe('Товары: 2');
-    expect(
-      mailingContentSummary({ content_type: 'companies', items_count: 0, companies_count: 3 }),
-    ).toBe('Компании: 3');
-    expect(
-      mailingContentSummary({ content_type: 'companies', items_count: 0, companies_count: 0 }),
-    ).toBe('Компании: —');
+  it('summarizes mailing content', () => {
+    expect(mailingContentSummary({ items_count: 2, companies_count: 0 })).toBe('Товары: 2');
+    expect(mailingContentSummary({ items_count: 0, companies_count: 3 })).toBe('Компании: 3');
+    expect(mailingContentSummary({ items_count: 2, companies_count: 3 })).toBe(
+      'Товары: 2 · Компании: 3',
+    );
+    expect(mailingContentSummary({ items_count: 0, companies_count: 0 })).toBe('—');
   });
 });

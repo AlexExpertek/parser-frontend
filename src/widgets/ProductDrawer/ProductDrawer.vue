@@ -11,7 +11,7 @@ import {
   TagOutlined,
 } from '@ant-design/icons-vue';
 
-import { productDisplayName, ScoreBadge } from '@/entities/product';
+import { productDisplayName } from '@/entities/product';
 import { fetchIndustries, getErrorMessage, updateItemIndustries } from '@/shared/api';
 import type { ItemResponse } from '@/shared/api/types';
 import { formatDateTime } from '@/shared/lib/format';
@@ -152,9 +152,6 @@ function close(): void {
           <div class="pf-product-drawer__hero-meta">
             <span class="pf-product-drawer__article pf-mono">
               <TagOutlined /> {{ item.article ?? 'Артикул не указан' }}
-            </span>
-            <span class="pf-product-drawer__score-wrap">
-              Скоринг <ScoreBadge :score="item.score" unit />
             </span>
           </div>
           <a

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { message } from 'ant-design-vue';
 import {
   ArrowLeftOutlined,
+  BankOutlined,
   CalendarOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -172,14 +173,13 @@ async function remove(): Promise<void> {
         </div>
         <div class="pf-mailing-detail__stat">
           <ShoppingOutlined />
-          <strong>
-            {{
-              mailing.content_type === 'companies'
-                ? mailing.companies_count
-                : mailing.items_count
-            }}
-          </strong>
-          <span>{{ mailing.content_type === 'companies' ? 'компаний' : 'товаров' }}</span>
+          <strong>{{ mailing.items_count }}</strong>
+          <span>товаров</span>
+        </div>
+        <div class="pf-mailing-detail__stat">
+          <BankOutlined />
+          <strong>{{ mailing.companies_count }}</strong>
+          <span>компаний</span>
         </div>
         <div class="pf-mailing-detail__stat">
           <MailOutlined />
@@ -193,9 +193,9 @@ async function remove(): Promise<void> {
         <div class="pf-mailing-detail__body">{{ mailing.body }}</div>
       </section>
 
-      <section v-if="mailing.content_type !== 'companies'" class="pf-mailing-detail__section">
+      <section v-if="mailing.items.length > 0" class="pf-mailing-detail__section">
         <h3>Товары в рассылке ({{ mailing.items.length }})</h3>
-        <div v-if="mailing.items.length > 0" class="pf-mailing-detail__list">
+        <div class="pf-mailing-detail__list">
           <div v-for="item in mailing.items" :key="item.id" class="pf-mailing-detail__item">
             <div>
               <strong>{{ item.name ?? 'Без названия' }}</strong>
@@ -214,12 +214,11 @@ async function remove(): Promise<void> {
             </a>
           </div>
         </div>
-        <span v-else class="pf-muted">Товары не выбраны</span>
       </section>
 
-      <section v-else class="pf-mailing-detail__section">
+      <section v-if="mailing.companies.length > 0" class="pf-mailing-detail__section">
         <h3>Компании в рассылке ({{ mailing.companies.length }})</h3>
-        <div v-if="mailing.companies.length > 0" class="pf-mailing-detail__list">
+        <div class="pf-mailing-detail__list">
           <div
             v-for="company in mailing.companies"
             :key="company.id"
@@ -246,7 +245,14 @@ async function remove(): Promise<void> {
             </a>
           </div>
         </div>
-        <span v-else class="pf-muted">Компании не выбраны</span>
+      </section>
+
+      <section
+        v-if="mailing.items.length === 0 && mailing.companies.length === 0"
+        class="pf-mailing-detail__section"
+      >
+        <h3>Контент</h3>
+        <span class="pf-muted">Товары и компании не выбраны — текстовая рассылка</span>
       </section>
 
       <section class="pf-mailing-detail__section">
@@ -369,7 +375,7 @@ async function remove(): Promise<void> {
 
 .pf-mailing-detail__stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 

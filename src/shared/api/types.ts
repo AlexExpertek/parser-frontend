@@ -270,7 +270,7 @@ export type MailingStatus =
 
 export type MailingAction = 'send' | 'draft';
 
-export type MailingContentType = 'products' | 'companies';
+export type MailingContentFilter = 'products' | 'companies' | 'both';
 
 export interface BitrixRecipient {
   id: number;
@@ -284,7 +284,6 @@ export interface MailingCreateRequest {
   title: string;
   subject: string;
   body?: string | null;
-  content_type: MailingContentType;
   recipient_ids: number[];
   item_ids: number[];
   company_ids: number[];
@@ -336,7 +335,6 @@ export interface MailingResponse {
   title: string;
   subject: string;
   body: string | null;
-  content_type: MailingContentType;
   status: MailingStatus;
   created_by: string | null;
   created_at: string;

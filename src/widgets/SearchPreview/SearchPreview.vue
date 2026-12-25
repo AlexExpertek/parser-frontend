@@ -4,7 +4,6 @@ import { SearchOutlined } from '@ant-design/icons-vue';
 
 import { previewSearchSettings, getErrorMessage } from '@/shared/api';
 import type { SearchConfig, SearchSettingsPreviewResponse } from '@/shared/api/types';
-import { formatScore } from '@/shared/lib/format';
 import { hasSearchRules, normalizeSearchConfig } from '@/shared/lib/searchConfig';
 
 const props = defineProps<{ config: SearchConfig }>();
@@ -72,8 +71,8 @@ async function runPreview(): Promise<void> {
       <span class="pf-search-preview__eyebrow">Проверка</span>
       <h3>Предпросмотр совпадений</h3>
       <p>
-        Вставьте пример страницы или товара — покажем, какие фразы и термины сработают и какой
-        получится скоринг. Используются текущие (в том числе несохранённые) настройки.
+        Вставьте пример страницы или товара — покажем, какие фразы и термины сработают.
+        Используются текущие (в том числе несохранённые) настройки.
       </p>
     </div>
 
@@ -110,9 +109,6 @@ async function runPreview(): Promise<void> {
       <template v-if="result.matched">
         <div class="pf-search-preview__result-head">
           <span class="pf-search-preview__matched">Совпадение найдено</span>
-          <span class="pf-search-preview__score pf-mono">
-            Скоринг {{ formatScore(result.score) }} б.
-          </span>
         </div>
         <div class="pf-search-preview__keywords">
           <a-tag v-for="keyword in result.keywords" :key="keyword" color="blue">

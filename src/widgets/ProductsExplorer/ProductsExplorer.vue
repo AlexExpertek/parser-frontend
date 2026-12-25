@@ -13,7 +13,7 @@ import {
 } from '@ant-design/icons-vue';
 
 import { runStatusLabel } from '@/entities/run';
-import { productDisplayName, ScoreBadge } from '@/entities/product';
+import { productDisplayName } from '@/entities/product';
 import type { ExportFormat, ItemResponse } from '@/shared/api/types';
 import { downloadProductsExport, getErrorMessage } from '@/shared/api';
 import { fetchItems } from '@/shared/api/items';
@@ -290,7 +290,6 @@ const columns: TableColumnsType<ItemResponse> = [
   { title: 'Источник', key: 'source', width: 105 },
   { title: 'Ключевые слова', key: 'keywords', width: 160 },
   { title: 'Сферы', key: 'industries', width: 150 },
-  { title: 'Скоринг, б.', key: 'score', width: 100, align: 'center' },
   { title: 'Дата', key: 'created_at', width: 130 },
 ];
 
@@ -422,7 +421,7 @@ function onItemUpdated(updated: ItemResponse): void {
           :pagination="false"
           :custom-row="customRow"
           row-key="id"
-          :scroll="{ x: 1150 }"
+          :scroll="{ x: 1050 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'name'">
@@ -479,9 +478,6 @@ function onItemUpdated(updated: ItemResponse): void {
                 </span>
                 <span v-if="(record.industries ?? []).length === 0" class="pf-muted">—</span>
               </div>
-            </template>
-            <template v-else-if="column.key === 'score'">
-              <ScoreBadge :score="record.score" />
             </template>
             <template v-else-if="column.key === 'created_at'">
               <span class="pf-explorer__date">{{ formatDateTime(record.created_at) }}</span>

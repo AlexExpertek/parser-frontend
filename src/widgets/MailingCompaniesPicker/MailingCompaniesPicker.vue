@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
+import { message } from 'ant-design-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 import { ClearOutlined, SearchOutlined } from '@ant-design/icons-vue';
 
@@ -28,6 +29,8 @@ const searchInput = ref('');
 const debouncedSearch = ref('');
 const onlyWithWebsite = ref(false);
 const page = ref(1);
+const selectingAll = ref(false);
+const selectAllChecked = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 watch(
@@ -39,6 +42,7 @@ watch(
     debouncedSearch.value = '';
     onlyWithWebsite.value = false;
     page.value = 1;
+    selectAllChecked.value = false;
   },
   { immediate: true },
 );
@@ -48,6 +52,7 @@ watch(searchInput, (value) => {
   searchTimer = setTimeout(() => {
     debouncedSearch.value = value.trim();
     page.value = 1;
+    selectAllChecked.value = false;
   }, 320);
 });
 
@@ -57,6 +62,7 @@ onBeforeUnmount(() => {
 
 watch([onlyWithWebsite], () => {
   page.value = 1;
+  selectAllChecked.value = false;
 });
 
 const query = useQuery({
@@ -110,23 +116,45 @@ function toggleCompany(company: CompanyResponse, checked: boolean): void {
       selectedItems.value = [...selectedItems.value, toPicked(company)];
     }
   } else {
+    selectAllChecked.value = false;
     selectedItems.value = selectedItems.value.filter((item) => item.id !== company.id);
   }
 }
 
-const allOnPageSelected = computed(
-  () => companies.value.length > 0 && companies.value.every((c) => isSelected(c.id)),
-);
+async function loadAllFiltered(): Promise<CompanyResponse[]> {
+  const all: CompanyResponse[] = [];
+  const limit = 200;
+  let offset = 0;
+  while (true) {
+    const response = await fetchCompanies({
+      q: debouncedSearch.value || undefined,
+      has_website: onlyWithWebsite.value ? true : undefined,
+      limit,
+      offset,
+    });
+    all.push(...response.items);
+    offset += response.items.length;
+    if (response.items.length === 0 || offset >= response.total) break;
+  }
+  return all;
+}
 
-function togglePage(checked: boolean): void {
-  if (checked) {
-    const additions = companies.value.filter((c) => !isSelected(c.id)).map(toPicked);
-    if (additions.length > 0) {
-      selectedItems.value = [...selectedItems.value, ...additions];
-    }
-  } else {
-    const pageIds = new Set(companies.value.map((company) => company.id));
-    selectedItems.value = selectedItems.value.filter((item) => !pageIds.has(item.id));
+async function toggleAll(checked: boolean): Promise<void> {
+  if (!checked) {
+    selectedItems.value = [];
+    selectAllChecked.value = false;
+    return;
+  }
+  if (selectingAll.value) return;
+  selectingAll.value = true;
+  try {
+    const all = await loadAllFiltered();
+    selectedItems.value = all.map(toPicked);
+    selectAllChecked.value = true;
+  } catch (error) {
+    message.error(getErrorMessage(error));
+  } finally {
+    selectingAll.value = false;
   }
 }
 
@@ -135,6 +163,7 @@ function resetFilters(): void {
   debouncedSearch.value = '';
   onlyWithWebsite.value = false;
   page.value = 1;
+  selectAllChecked.value = false;
 }
 
 function onPageChange(nextPage: number): void {
@@ -178,11 +207,11 @@ function confirm(): void {
 
       <div class="pf-company-picker__select-all">
         <a-checkbox
-          :checked="allOnPageSelected"
-          :disabled="companies.length === 0"
-          @update:checked="togglePage"
+          :checked="selectAllChecked"
+          :disabled="total === 0 || selectingAll"
+          @update:checked="toggleAll"
         >
-          Выбрать всех на странице
+          {{ selectingAll ? 'Загрузка…' : 'Выбрать всех' }}
         </a-checkbox>
       </div>
 

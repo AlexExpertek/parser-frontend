@@ -90,7 +90,6 @@ function logout(): void {
         </button>
       </div>
 
-      <div class="pf-sidebar__section-label">Парсинг</div>
       <nav class="pf-sidebar__nav" aria-label="Основная навигация">
         <router-link
           v-for="item in navItems"
