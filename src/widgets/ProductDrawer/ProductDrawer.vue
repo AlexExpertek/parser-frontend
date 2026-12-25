@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
+import { message } from 'ant-design-vue';
 import {
   CalendarOutlined,
   ExportOutlined,
@@ -9,16 +12,107 @@ import {
 } from '@ant-design/icons-vue';
 
 import { productDisplayName, ScoreBadge } from '@/entities/product';
+import { fetchIndustries, getErrorMessage, updateItemIndustries } from '@/shared/api';
 import type { ItemResponse } from '@/shared/api/types';
 import { formatDateTime } from '@/shared/lib/format';
+import { flattenIndustryOptions } from '@/shared/lib/industries';
 
-defineProps<{
+const props = defineProps<{
   open: boolean;
   item: ItemResponse | null;
   sourceName?: string;
 }>();
 
-const emit = defineEmits<{ 'update:open': [value: boolean] }>();
+const emit = defineEmits<{
+  'update:open': [value: boolean];
+  updated: [item: ItemResponse];
+}>();
+
+const queryClient = useQueryClient();
+const industriesQuery = useQuery({
+  queryKey: ['industries'],
+  queryFn: fetchIndustries,
+  staleTime: 60 * 1000,
+});
+
+const industryOptions = computed(() =>
+  flattenIndustryOptions(industriesQuery.data.value ?? []).map((option) => ({
+    value: option.value,
+    label: option.label,
+  })),
+);
+
+const selectedIndustryIds = ref<number[]>([]);
+const lastSavedIndustryIds = ref<number[]>([]);
+const savingIndustries = ref(false);
+let pendingIndustryIds: number[] | null = null;
+
+watch(
+  () => props.item,
+  (item) => {
+    const ids = item ? item.industries.map((industry) => industry.id) : [];
+    selectedIndustryIds.value = ids;
+    lastSavedIndustryIds.value = ids;
+    pendingIndustryIds = null;
+  },
+  { immediate: true },
+);
+
+function parseIndustryIds(value: unknown): number[] {
+  const raw = Array.isArray(value) ? value : [];
+  return [
+    ...new Set(
+      raw.map((entry) => Number(entry)).filter((entry) => Number.isFinite(entry)),
+    ),
+  ];
+}
+
+function sameIds(first: number[], second: number[]): boolean {
+  return first.length === second.length && first.every((id) => second.includes(id));
+}
+
+async function persistIndustries(industryIds: number[]): Promise<void> {
+  const item = props.item;
+  if (!item) return;
+  savingIndustries.value = true;
+  try {
+    const updated = await updateItemIndustries(item.id, industryIds);
+    await queryClient.invalidateQueries({ queryKey: ['industries'] });
+    if (props.item?.id !== item.id) return;
+    const savedIds = updated.industries.map((industry) => industry.id);
+    lastSavedIndustryIds.value = savedIds;
+    selectedIndustryIds.value = savedIds;
+    message.success('Сферы товара сохранены');
+    emit('updated', updated);
+  } catch (error) {
+    if (props.item?.id === item.id) {
+      selectedIndustryIds.value = [...lastSavedIndustryIds.value];
+    }
+    message.error(getErrorMessage(error));
+  } finally {
+    savingIndustries.value = false;
+    if (pendingIndustryIds !== null) {
+      const next = pendingIndustryIds;
+      pendingIndustryIds = null;
+      if (sameIds(next, lastSavedIndustryIds.value)) {
+        selectedIndustryIds.value = [...lastSavedIndustryIds.value];
+      } else {
+        await persistIndustries(next);
+      }
+    }
+  }
+}
+
+async function saveIndustries(value: unknown): Promise<void> {
+  if (!props.item) return;
+  const industryIds = parseIndustryIds(value);
+  selectedIndustryIds.value = industryIds;
+  if (savingIndustries.value) {
+    pendingIndustryIds = industryIds;
+    return;
+  }
+  await persistIndustries(industryIds);
+}
 
 function prettyValue(value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
@@ -39,7 +133,7 @@ function close(): void {
 <template>
   <a-drawer
     :open="open"
-    :width="580"
+    width="min(580px, 100vw)"
     placement="right"
     :body-style="{ padding: '0' }"
     :header-style="{ display: 'none' }"
@@ -90,6 +184,22 @@ function close(): void {
               </div>
             </div>
           </div>
+
+          <section class="pf-product-drawer__section">
+            <h3>Сферы</h3>
+            <a-select
+              :value="selectedIndustryIds"
+              :options="industryOptions"
+              mode="multiple"
+              placeholder="Выберите сферы"
+              allow-clear
+              show-search
+              option-filter-prop="label"
+              :loading="savingIndustries"
+              class="pf-product-drawer__industries"
+              @update:value="saveIndustries"
+            />
+          </section>
 
           <section class="pf-product-drawer__section">
             <h3>Контакты</h3>
@@ -299,6 +409,10 @@ function close(): void {
     font-weight: 600;
     color: var(--pf-text);
   }
+}
+
+.pf-product-drawer__industries {
+  width: 100%;
 }
 
 .pf-product-drawer__section {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { keepPreviousData, useQuery } from '@tanstack/vue-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { message } from 'ant-design-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 import {
@@ -28,6 +28,7 @@ import ProductDrawer from '@/widgets/ProductDrawer/ProductDrawer.vue';
 const props = withDefaults(
   defineProps<{
     runId?: number;
+    industryId?: number;
     showRunFilter?: boolean;
     showExport?: boolean;
     syncUrl?: boolean;
@@ -43,6 +44,7 @@ const PAGE_SIZE = 50;
 
 const route = useRoute();
 const router = useRouter();
+const queryClient = useQueryClient();
 
 function queryString(value: unknown): string {
   if (Array.isArray(value)) {
@@ -125,6 +127,13 @@ if (props.syncUrl) {
   );
 }
 
+watch(
+  () => props.industryId,
+  () => {
+    page.value = 1;
+  },
+);
+
 watch(searchInput, (value) => {
   if (value === debouncedSearch.value) return;
   if (searchTimer !== null) window.clearTimeout(searchTimer);
@@ -167,7 +176,12 @@ const itemsQuery = useQuery({
           'task',
           props.runId,
           'items',
-          { source_id: sourceIdFilter.value, q: debouncedSearch.value, page: page.value },
+          {
+            source_id: sourceIdFilter.value,
+            q: debouncedSearch.value,
+            page: page.value,
+            industry_id: props.industryId ?? null,
+          },
         ]
       : [
           'products',
@@ -176,6 +190,7 @@ const itemsQuery = useQuery({
             source_id: sourceIdFilter.value,
             q: debouncedSearch.value,
             page: page.value,
+            industry_id: props.industryId ?? null,
           },
         ],
   ),
@@ -183,6 +198,7 @@ const itemsQuery = useQuery({
     const common = {
       source_id: sourceIdFilter.value,
       q: debouncedSearch.value || undefined,
+      industry_id: props.industryId,
       limit: PAGE_SIZE,
       offset: (page.value - 1) * PAGE_SIZE,
     };
@@ -255,6 +271,7 @@ async function exportProducts(format: ExportFormat): Promise<void> {
         run_id: runIdFilter.value,
         source_id: sourceIdFilter.value,
         q: debouncedSearch.value || undefined,
+        industry_id: props.industryId,
       },
       format,
     );
@@ -272,6 +289,7 @@ const columns: TableColumnsType<ItemResponse> = [
   { title: 'Контакты', key: 'contacts', width: 160 },
   { title: 'Источник', key: 'source', width: 105 },
   { title: 'Ключевые слова', key: 'keywords', width: 160 },
+  { title: 'Сферы', key: 'industries', width: 150 },
   { title: 'Скоринг, б.', key: 'score', width: 100, align: 'center' },
   { title: 'Дата', key: 'created_at', width: 130 },
 ];
@@ -297,6 +315,13 @@ function customRow(record: ItemResponse) {
 
 function onPageChange(nextPage: number): void {
   page.value = nextPage;
+}
+
+function onItemUpdated(updated: ItemResponse): void {
+  selectedItem.value = updated;
+  void queryClient.invalidateQueries({ queryKey: ['industries'] });
+  void queryClient.invalidateQueries({ queryKey: ['products'] });
+  void queryClient.invalidateQueries({ queryKey: ['task'] });
 }
 </script>
 
@@ -372,8 +397,16 @@ function onPageChange(nextPage: number): void {
     <div v-else class="pf-explorer__result pf-card">
       <div v-if="items.length === 0" class="pf-explorer__empty">
         <EmptyState
-          title="Ничего не найдено"
-          description="Попробуйте изменить фильтры или сбросить поисковый запрос."
+          :title="
+            industryId !== undefined && !hasActiveFilters
+              ? 'У сферы пока нет товаров'
+              : 'Ничего не найдено'
+          "
+          :description="
+            industryId !== undefined && !hasActiveFilters
+              ? 'Товары появятся здесь, когда парсер отнесёт их к этой сфере или вы назначите сферу в карточке товара.'
+              : 'Попробуйте изменить фильтры или сбросить поисковый запрос.'
+          "
         >
           <a-button v-if="hasActiveFilters" @click="resetFilters">
             <template #icon><ClearOutlined /></template>
@@ -389,7 +422,7 @@ function onPageChange(nextPage: number): void {
           :pagination="false"
           :custom-row="customRow"
           row-key="id"
-          :scroll="{ x: 1000 }"
+          :scroll="{ x: 1150 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'name'">
@@ -432,6 +465,21 @@ function onPageChange(nextPage: number): void {
                 <span v-if="record.keywords.length === 0" class="pf-muted">—</span>
               </div>
             </template>
+            <template v-else-if="column.key === 'industries'">
+              <div class="pf-explorer__keywords">
+                <a-tag
+                  v-for="industry in (record.industries ?? []).slice(0, 2)"
+                  :key="industry.id"
+                  color="purple"
+                >
+                  {{ industry.name }}
+                </a-tag>
+                <span v-if="(record.industries ?? []).length > 2" class="pf-explorer__more">
+                  +{{ record.industries.length - 2 }}
+                </span>
+                <span v-if="(record.industries ?? []).length === 0" class="pf-muted">—</span>
+              </div>
+            </template>
             <template v-else-if="column.key === 'score'">
               <ScoreBadge :score="record.score" />
             </template>
@@ -466,6 +514,7 @@ function onPageChange(nextPage: number): void {
       v-model:open="drawerOpen"
       :item="selectedItem"
       :source-name="selectedItem ? sourceName(selectedItem.source_id) : undefined"
+      @updated="onItemUpdated"
     />
   </div>
 </template>

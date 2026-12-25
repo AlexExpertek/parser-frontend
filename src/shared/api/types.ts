@@ -8,7 +8,7 @@ export type ExportFormat = 'csv' | 'xlsx';
 
 export type RunKind = 'crawl' | 'company_search';
 
-export type CompanySearchProvider = 'checko' | 'productcenter' | 'proizvoditel_rf';
+export type CompanySearchProvider = 'checko' | 'productcenter' | 'proizvoditel_rf' | 'google';
 
 export interface CompanySearchRequest {
   providers: CompanySearchProvider[];
@@ -64,6 +64,33 @@ export interface RunLogResponse {
   created_at: string;
 }
 
+export interface IndustryBrief {
+  id: number;
+  name: string;
+}
+
+export interface IndustryResponse {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  description: string | null;
+  keywords: string[];
+  items_count: number;
+  children: IndustryResponse[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IndustryPayload {
+  name: string;
+  parent_id: number | null;
+  description: string | null;
+  keywords: string[];
+}
+
+export type IndustryCreateRequest = IndustryPayload;
+export type IndustryUpdateRequest = IndustryPayload;
+
 export interface ItemResponse {
   id: number;
   run_id: number;
@@ -80,6 +107,7 @@ export interface ItemResponse {
   characteristics: Record<string, unknown>;
   keywords: string[];
   score: number;
+  industries: IndustryBrief[];
   created_at: string;
 }
 
@@ -178,6 +206,7 @@ export interface ItemsQuery {
   run_id?: number;
   source_id?: number;
   q?: string;
+  industry_id?: number;
   limit?: number;
   offset?: number;
 }

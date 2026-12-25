@@ -14,6 +14,10 @@ export default defineConfig({
     host: 'localhost',
     port: 5173,
     strictPort: true,
+    watch: {
+      usePolling: true,
+      interval: 800,
+    },
   },
   build: {
     chunkSizeWarningLimit: 1800,

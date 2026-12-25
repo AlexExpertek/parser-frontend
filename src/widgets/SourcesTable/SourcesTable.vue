@@ -225,7 +225,7 @@ defineExpose({ refresh, openCreate });
 
     <a-drawer
       :open="drawerOpen"
-      :width="600"
+      width="min(600px, 100vw)"
       :title="selected ? selected.name : 'Источник'"
       placement="right"
       :body-style="{ padding: '24px' }"

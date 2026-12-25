@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import type { Component } from 'vue';
 import {
+  ApartmentOutlined,
   BankOutlined,
   CloseOutlined,
   GlobalOutlined,
@@ -27,6 +28,7 @@ const navItems: NavItem[] = [
   { key: 'tasks', label: 'Задачи', to: '/tasks', icon: UnorderedListOutlined },
   { key: 'companies', label: 'Компании', to: '/companies', icon: BankOutlined },
   // Страница /products скрыта из меню, но маршрут и сама страница сохранены.
+  { key: 'industries', label: 'Сферы', to: '/industries', icon: ApartmentOutlined },
   { key: 'sources', label: 'Источники', to: '/sources', icon: GlobalOutlined },
   { key: 'search-settings', label: 'Настройки поиска', to: '/search-settings', icon: SettingOutlined },
 ];
@@ -40,6 +42,7 @@ const activeKey = computed(() => {
   if (route.path.startsWith('/tasks')) return 'tasks';
   if (route.path.startsWith('/companies')) return 'companies';
   if (route.path.startsWith('/products')) return 'products';
+  if (route.path.startsWith('/industries')) return 'industries';
   if (route.path.startsWith('/sources')) return 'sources';
   if (route.path.startsWith('/search-settings')) return 'search-settings';
   return '';

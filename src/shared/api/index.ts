@@ -5,5 +5,6 @@ export * from './runs';
 export * from './items';
 export * from './sources';
 export * from './companies';
+export * from './industries';
 export * from './exports';
 export * from './searchSettings';

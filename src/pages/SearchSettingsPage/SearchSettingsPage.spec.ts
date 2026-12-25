@@ -95,8 +95,8 @@ function makeSetting(
     config: {
       ...baseConfig,
       priority_phrases: baseConfig.priority_phrases.map((phrase) => ({ ...phrase })),
-      terms: [...baseConfig.terms],
-      stop_words: [...baseConfig.stop_words],
+      terms: [...(baseConfig.terms ?? [])],
+      stop_words: [...(baseConfig.stop_words ?? [])],
       material_terms: [...baseConfig.material_terms],
       product_terms: [...baseConfig.product_terms],
       boost_terms: [...baseConfig.boost_terms],

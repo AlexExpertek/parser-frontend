@@ -91,7 +91,7 @@ function jsonTextareas(wrapper: ReturnType<typeof mountModal>) {
     .findAll('textarea')
     .filter((item) => item.attributes('placeholder') === '{}');
   expect(areas).toHaveLength(2);
-  return { selectors: areas[0], auth: areas[1] };
+  return { selectors: areas[0]!, auth: areas[1]! };
 }
 
 describe('SourceFormModal', () => {
@@ -117,15 +117,15 @@ describe('SourceFormModal', () => {
     await inputByPlaceholder(wrapper, 'https://example.ru/').setValue('https://new.example/');
 
     const numberInputs = wrapper.findAll('input[placeholder="по умолчанию"]');
-    await numberInputs[0].setValue('5');
-    await numberInputs[1].setValue('1');
-    await numberInputs[2].setValue('0.5');
+    await numberInputs[0]!.setValue('5');
+    await numberInputs[1]!.setValue('1');
+    await numberInputs[2]!.setValue('0.5');
 
     const textareas = wrapper.findAll('textarea');
-    await textareas[0].setValue('https://new.example/catalog/');
-    await textareas[1].setValue('/catalog/');
-    await textareas[2].setValue('');
-    await textareas[3].setValue('/product/');
+    await textareas[0]!.setValue('https://new.example/catalog/');
+    await textareas[1]!.setValue('/catalog/');
+    await textareas[2]!.setValue('');
+    await textareas[3]!.setValue('/product/');
 
     const { selectors, auth } = jsonTextareas(wrapper);
     await selectors.setValue('{broken');
@@ -136,7 +136,7 @@ describe('SourceFormModal', () => {
     await selectors.setValue('{"title":"h1"}');
     expect(auth.element.value).toBe('{}');
     const switches = wrapper.findAll('[role="switch"]');
-    await switches[1].trigger('click');
+    await switches[1]!.trigger('click');
 
     await buttonByText(wrapper, 'Добавить').trigger('click');
     await flushPromises();
@@ -178,7 +178,7 @@ describe('SourceFormModal', () => {
     ).toBe('КУМЗ');
 
     await inputByPlaceholder(wrapper, 'например: КУМЗ').setValue('КУМЗ обновлён');
-    await wrapper.findAll('[role="switch"]')[0].trigger('click');
+    await wrapper.findAll('[role="switch"]')[0]!.trigger('click');
     await buttonByText(wrapper, 'Сохранить').trigger('click');
     await flushPromises();
 

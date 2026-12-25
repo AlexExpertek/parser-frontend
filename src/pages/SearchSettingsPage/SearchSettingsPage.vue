@@ -272,7 +272,7 @@ function openView(item: SearchSettingsResponse): void {
         </div>
       </section>
 
-      <a-drawer v-model:open="viewOpen" :width="620" title="Версия настроек поиска">
+      <a-drawer v-model:open="viewOpen" width="min(620px, 100vw)" title="Версия настроек поиска">
         <template v-if="viewSetting">
           <div class="pf-search-settings__view-meta">
             <strong>Версия v{{ viewSetting.version }}</strong>

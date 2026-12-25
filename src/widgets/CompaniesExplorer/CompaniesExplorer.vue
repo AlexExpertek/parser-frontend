@@ -168,6 +168,7 @@ function providerLabel(provider: string): string {
   if (provider === 'checko') return 'Чекко';
   if (provider === 'productcenter') return 'ProductCenter';
   if (provider === 'proizvoditel_rf') return 'Производитель.рф';
+  if (provider === 'google') return 'Google';
   return provider;
 }
 
@@ -285,7 +286,7 @@ defineExpose({ refresh });
 
     <a-drawer
       :open="drawerOpen"
-      :width="620"
+      width="min(620px, 100vw)"
       :title="selected ? selected.name : 'Компания'"
       placement="right"
       :body-style="{ padding: '24px' }"

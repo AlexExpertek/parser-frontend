@@ -6,6 +6,7 @@ export interface ProductsExportFilters {
   run_id?: number;
   source_id?: number;
   q?: string;
+  industry_id?: number;
 }
 
 function cleanParams(params: Record<string, unknown>): Record<string, unknown> {

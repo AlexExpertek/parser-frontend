@@ -28,6 +28,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Компании' },
       },
       {
+        path: 'industries',
+        name: 'industries',
+        component: () => import('@/pages/IndustriesPage/IndustriesPage.vue'),
+        meta: { title: 'Сферы' },
+      },
+      {
         path: 'tasks/:id',
         name: 'task-detail',
         component: () => import('@/pages/TaskDetailPage/TaskDetailPage.vue'),

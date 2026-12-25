@@ -154,6 +154,7 @@ interface StoredCompanySearch {
   useChecko?: boolean;
   useProductCenter?: boolean;
   useProizvoditel?: boolean;
+  useGoogle?: boolean;
 }
 
 const companyOpen = ref(false);
@@ -164,6 +165,7 @@ const companyActiveOnly = ref(true);
 const companyUseChecko = ref(true);
 const companyUseProductCenter = ref(true);
 const companyUseProizvoditel = ref(true);
+const companyUseGoogle = ref(false);
 
 function applyStoredCompanySearch(): void {
   try {
@@ -185,6 +187,7 @@ function applyStoredCompanySearch(): void {
     if (typeof stored.useProizvoditel === 'boolean') {
       companyUseProizvoditel.value = stored.useProizvoditel;
     }
+    if (typeof stored.useGoogle === 'boolean') companyUseGoogle.value = stored.useGoogle;
   } catch {
     // ignore invalid stored state
   }
@@ -200,6 +203,7 @@ function saveCompanySearchState(): void {
       useChecko: companyUseChecko.value,
       useProductCenter: companyUseProductCenter.value,
       useProizvoditel: companyUseProizvoditel.value,
+      useGoogle: companyUseGoogle.value,
     };
     localStorage.setItem(COMPANY_SEARCH_STATE_KEY, JSON.stringify(state));
   } catch {
@@ -215,6 +219,7 @@ function openCompanyModal(): void {
   companyUseChecko.value = true;
   companyUseProductCenter.value = true;
   companyUseProizvoditel.value = true;
+  companyUseGoogle.value = false;
   applyStoredCompanySearch();
   companyOpen.value = true;
 }
@@ -284,8 +289,9 @@ function startCompanySearch(): void {
   if (companyUseChecko.value) providers.push('checko');
   if (companyUseProductCenter.value) providers.push('productcenter');
   if (companyUseProizvoditel.value) providers.push('proizvoditel_rf');
+  if (companyUseGoogle.value) providers.push('google');
   if (providers.length === 0) {
-    message.warning('Выберите хотя бы один каталог или Чекко');
+    message.warning('Выберите хотя бы один источник поиска');
     return;
   }
   const codes = parseCodes(companyOkved.value);
@@ -295,10 +301,12 @@ function startCompanySearch(): void {
   }
   const keywords = parseCodes(companyKeywords.value);
   if (
-    (providers.includes('productcenter') || providers.includes('proizvoditel_rf')) &&
+    (providers.includes('productcenter') ||
+      providers.includes('proizvoditel_rf') ||
+      providers.includes('google')) &&
     keywords.length === 0
   ) {
-    message.warning('Укажите ключевые слова для ProductCenter и Производитель.рф');
+    message.warning('Укажите ключевые слова для ProductCenter, Производитель.рф и Google');
     return;
   }
   const regionCodes = regionsForPayload();
@@ -432,18 +440,18 @@ function onPageChange(nextPage: number): void {
         <a-alert
           type="info"
           show-icon
-          message="Чекко ищет по кодам ОКВЭД. ProductCenter и Производитель.рф ищут по ключевым словам. Последние введённые параметры запоминаются."
+          message="Чекко ищет по кодам ОКВЭД. ProductCenter, Производитель.рф и Google ищут по ключевым словам. Последние введённые параметры запоминаются."
         />
 
         <label class="pf-company-search__field">
-          <span>Ключевые слова для каталогов</span>
+          <span>Ключевые слова для каталогов и Google</span>
           <a-textarea
             v-model:value="companyKeywords"
             :rows="4"
             :disabled="companyLaunching"
             placeholder="По одной фразе в строке, например: алюминий"
           />
-          <small>Используются в ProductCenter и Производитель.рф; можно писать полные слова или основы.</small>
+          <small>Используются в ProductCenter, Производитель.рф и Google; можно писать полные слова или основы.</small>
         </label>
 
         <label class="pf-company-search__field">
@@ -468,6 +476,9 @@ function onPageChange(nextPage: number): void {
             </a-checkbox>
             <a-checkbox v-model:checked="companyUseProizvoditel" :disabled="companyLaunching">
               Производитель.рф
+            </a-checkbox>
+            <a-checkbox v-model:checked="companyUseGoogle" :disabled="companyLaunching">
+              Google
             </a-checkbox>
           </div>
         </div>
