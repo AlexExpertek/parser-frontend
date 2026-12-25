@@ -9,6 +9,7 @@ import {
   CloseOutlined,
   GlobalOutlined,
   LogoutOutlined,
+  MailOutlined,
   MenuOutlined,
   SettingOutlined,
   UnorderedListOutlined,
@@ -29,6 +30,7 @@ const navItems: NavItem[] = [
   { key: 'companies', label: 'Компании', to: '/companies', icon: BankOutlined },
   // Страница /products скрыта из меню, но маршрут и сама страница сохранены.
   { key: 'industries', label: 'Сферы', to: '/industries', icon: ApartmentOutlined },
+  { key: 'mailings', label: 'Рассылки', to: '/mailings', icon: MailOutlined },
   { key: 'sources', label: 'Источники', to: '/sources', icon: GlobalOutlined },
   { key: 'search-settings', label: 'Настройки поиска', to: '/search-settings', icon: SettingOutlined },
 ];
@@ -43,6 +45,7 @@ const activeKey = computed(() => {
   if (route.path.startsWith('/companies')) return 'companies';
   if (route.path.startsWith('/products')) return 'products';
   if (route.path.startsWith('/industries')) return 'industries';
+  if (route.path.startsWith('/mailings')) return 'mailings';
   if (route.path.startsWith('/sources')) return 'sources';
   if (route.path.startsWith('/search-settings')) return 'search-settings';
   return '';

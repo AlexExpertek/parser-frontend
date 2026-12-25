@@ -34,6 +34,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Сферы' },
       },
       {
+        path: 'mailings',
+        name: 'mailings',
+        component: () => import('@/pages/MailingsPage/MailingsPage.vue'),
+        meta: { title: 'Рассылки' },
+      },
+      {
         path: 'tasks/:id',
         name: 'task-detail',
         component: () => import('@/pages/TaskDetailPage/TaskDetailPage.vue'),

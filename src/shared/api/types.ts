@@ -259,3 +259,89 @@ export interface SearchSettingsPreviewResponse {
   score: number;
   matched: boolean;
 }
+
+export type MailingStatus =
+  | 'draft'
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export type MailingAction = 'send' | 'draft';
+
+export interface BitrixRecipient {
+  id: number;
+  bitrix_id: string;
+  name: string;
+  email: string;
+  department: string | null;
+}
+
+export interface MailingCreateRequest {
+  title: string;
+  subject: string;
+  body?: string | null;
+  recipient_ids: number[];
+  item_ids: number[];
+  action: MailingAction;
+}
+
+export interface MailingRecipient {
+  id: number;
+  bitrix_id: string;
+  name: string;
+  email: string;
+  department: string | null;
+  status: string;
+  error: string | null;
+  sent_at: string | null;
+}
+
+export interface MailingProductItem {
+  id: number;
+  item_id: number | null;
+  position: number;
+  name: string | null;
+  article: string | null;
+  url: string | null;
+  characteristics: Record<string, unknown>;
+}
+
+export interface MailingLog {
+  id: number;
+  level: string;
+  message: string;
+  created_at: string;
+}
+
+export interface MailingResponse {
+  id: number;
+  title: string;
+  subject: string;
+  body: string | null;
+  status: MailingStatus;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  recipients_count: number;
+  sent_count: number;
+  error_count: number;
+  error_message: string | null;
+  items_count: number;
+}
+
+export interface MailingDetailResponse extends MailingResponse {
+  recipients: MailingRecipient[];
+  items: MailingProductItem[];
+  logs: MailingLog[];
+}
+
+export interface MailingListResponse {
+  items: MailingResponse[];
+  total: number;
+  limit: number;
+  offset: number;
+}
