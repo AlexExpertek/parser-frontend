@@ -215,6 +215,31 @@ export interface ItemsQuery {
   offset?: number;
 }
 
+export interface ContactResponse {
+  id: number;
+  run_id: number | null;
+  company_id: number | null;
+  company_name: string | null;
+  email: string | null;
+  phone: string | null;
+  source_type: string;
+  source_url: string | null;
+  context_name: string | null;
+  created_at: string;
+}
+
+export type ContactListResponse = PaginatedResponse<ContactResponse>;
+
+export interface ContactsQuery {
+  run_id?: number;
+  company_id?: number;
+  q?: string;
+  source_type?: string;
+  email_only?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
 export interface WeightedPhrase {
   term: string;
   weight: number;
@@ -288,7 +313,8 @@ export interface MailingCreateRequest {
   title: string;
   subject: string;
   body?: string | null;
-  recipient_ids: number[];
+  contact_ids: number[];
+  emails: string[];
   item_ids: number[];
   company_ids: number[];
   action: MailingAction;

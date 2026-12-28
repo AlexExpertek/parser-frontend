@@ -2,20 +2,6 @@ import type { MailingStatus } from '@/shared/api/types';
 
 export type { MailingContentFilter, MailingStatus } from '@/shared/api/types';
 
-export interface PickedMailingProduct {
-  id: number;
-  name: string;
-  article: string | null;
-  url: string | null;
-}
-
-export interface PickedMailingCompany {
-  id: number;
-  name: string;
-  inn: string | null;
-  website: string | null;
-}
-
 export const mailingContentSummary = (row: {
   items_count: number;
   companies_count: number;

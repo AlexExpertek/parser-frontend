@@ -1,23 +1,36 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { useQuery } from '@tanstack/vue-query';
 import { message as antMessage } from 'ant-design-vue';
-import { PlusOutlined } from '@ant-design/icons-vue';
+import { EditorContent, useEditor } from '@tiptap/vue-3';
+import StarterKit from '@tiptap/starter-kit';
+import {
+  BoldOutlined,
+  ItalicOutlined,
+  LinkOutlined,
+  OrderedListOutlined,
+  RedoOutlined,
+  UnderlineOutlined,
+  UndoOutlined,
+  UnorderedListOutlined,
+} from '@ant-design/icons-vue';
 
-import { createMailing, getErrorMessage, updateMailing } from '@/shared/api';
+import { createMailing, fetchContacts, getErrorMessage, updateMailing } from '@/shared/api';
 import type {
   MailingAction,
   MailingCreateRequest,
   MailingDetailResponse,
 } from '@/shared/api/types';
-import type {
-  PickedMailingCompany,
-  PickedMailingProduct,
-} from '@/shared/lib/mailings';
-import MailingCompaniesPicker from '@/widgets/MailingCompaniesPicker/MailingCompaniesPicker.vue';
-import MailingProductsPicker from '@/widgets/MailingProductsPicker/MailingProductsPicker.vue';
+import { contactSourceLabel } from '@/shared/lib/contacts';
 
 const HARDCODED_RECIPIENT_EMAIL = 'klavrenuk@yandex.ru';
 const HARDCODED_SENDER_EMAIL = 'info@tdsm.ru';
+
+interface RecipientOption {
+  email: string;
+  subtitle: string;
+  contactId: number | null;
+}
 
 const props = defineProps<{
   open: boolean;
@@ -34,15 +47,134 @@ const form = reactive({
   subject: '',
   body: '',
 });
-const selectedProducts = ref<PickedMailingProduct[]>([]);
-const selectedCompanies = ref<PickedMailingCompany[]>([]);
-const pickerOpen = ref(false);
-const companiesPickerOpen = ref(false);
+const selectedEmails = ref<string[]>([]);
+const recipientSearch = ref('');
 const savingAction = ref<MailingAction | null>(null);
 
 const isEdit = computed(() => Boolean(props.mailing));
 const saving = computed(() => savingAction.value !== null);
 const titleText = computed(() => (isEdit.value ? 'Редактировать рассылку' : 'Новая рассылка'));
+
+const editor = useEditor({
+  content: '',
+  extensions: [StarterKit.configure({ link: { openOnClick: false } })],
+  editorProps: {
+    attributes: {
+      class: 'pf-mailing-form__editor-content',
+    },
+  },
+  onUpdate: ({ editor: instance }) => {
+    form.body = instance.isEmpty ? '' : instance.getHTML();
+  },
+});
+
+watch(editor, (instance) => {
+  if (!instance) return;
+  instance.setEditable(!saving.value);
+  instance.commands.setContent(form.body || '');
+});
+
+watch(saving, (value) => {
+  editor.value?.setEditable(!value);
+});
+
+onBeforeUnmount(() => {
+  editor.value?.destroy();
+});
+
+const setLink = (): void => {
+  const instance = editor.value;
+  if (!instance) return;
+  const previousUrl = (instance.getAttributes('link').href as string | undefined) ?? '';
+  const url = window.prompt('Ссылка', previousUrl || 'https://');
+  if (url === null) return;
+  if (url.trim() === '') {
+    instance.chain().focus().extendMarkRange('link').unsetLink().run();
+    return;
+  }
+  instance.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
+};
+
+const contactsQuery = useQuery({
+  queryKey: ['mailing-recipient-contacts'],
+  queryFn: () => fetchContacts({ email_only: true, limit: 500 }),
+  enabled: computed(() => props.open),
+  staleTime: 30 * 1000,
+});
+
+const recipientOptions = computed<RecipientOption[]>(() => {
+  const options: RecipientOption[] = [
+    {
+      email: HARDCODED_RECIPIENT_EMAIL,
+      subtitle: `Отправитель: ${HARDCODED_SENDER_EMAIL}`,
+      contactId: null,
+    },
+  ];
+  const seen = new Set<string>([HARDCODED_RECIPIENT_EMAIL.toLowerCase()]);
+  for (const contact of contactsQuery.data.value?.items ?? []) {
+    const email = (contact.email ?? '').trim();
+    if (!email) continue;
+    const key = email.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const details = [contact.company_name, contact.context_name].filter(Boolean).join(' · ');
+    const source = contactSourceLabel(contact.source_type);
+    options.push({
+      email,
+      subtitle: details ? `${source} · ${details}` : source,
+      contactId: contact.id,
+    });
+  }
+  return options;
+});
+
+const filteredRecipientOptions = computed<RecipientOption[]>(() => {
+  const q = recipientSearch.value.trim().toLowerCase();
+  if (!q) return recipientOptions.value;
+  return recipientOptions.value.filter(
+    (option) =>
+      option.email.toLowerCase().includes(q) || option.subtitle.toLowerCase().includes(q),
+  );
+});
+
+const recipientsLoading = computed(() => contactsQuery.isPending.value);
+const recipientsError = computed(() =>
+  contactsQuery.isError.value ? getErrorMessage(contactsQuery.error.value) : '',
+);
+
+const isEmailSelected = (email: string): boolean =>
+  selectedEmails.value.includes(email.toLowerCase());
+
+const toggleRecipient = (email: string, checked: boolean): void => {
+  const key = email.toLowerCase();
+  if (checked) {
+    if (!selectedEmails.value.includes(key)) {
+      selectedEmails.value = [...selectedEmails.value, key];
+    }
+  } else {
+    selectedEmails.value = selectedEmails.value.filter((item) => item !== key);
+  }
+};
+
+const allVisibleSelected = computed(
+  () =>
+    filteredRecipientOptions.value.length > 0 &&
+    filteredRecipientOptions.value.every((option) => isEmailSelected(option.email)),
+);
+const someVisibleSelected = computed(
+  () =>
+    filteredRecipientOptions.value.some((option) => isEmailSelected(option.email)) &&
+    !allVisibleSelected.value,
+);
+
+const toggleAllVisible = (checked: boolean): void => {
+  const keys = filteredRecipientOptions.value.map((option) => option.email.toLowerCase());
+  if (checked) {
+    selectedEmails.value = Array.from(new Set([...selectedEmails.value, ...keys]));
+  } else {
+    selectedEmails.value = selectedEmails.value.filter((email) => !keys.includes(email));
+  }
+};
 
 watch(
   () => [props.open, props.mailing] as const,
@@ -51,53 +183,16 @@ watch(
     form.title = mailing?.title ?? '';
     form.subject = mailing?.subject ?? '';
     form.body = mailing?.body ?? '';
-    selectedProducts.value = mailing
-      ? mailing.items
-          .filter((item) => item.item_id !== null)
-          .map((item) => ({
-            id: item.item_id as number,
-            name: item.name ?? `Товар #${item.item_id}`,
-            article: item.article,
-            url: item.url,
-          }))
-      : [];
-    selectedCompanies.value = mailing
-      ? mailing.companies
-          .filter((company) => company.company_id !== null)
-          .map((company) => ({
-            id: company.company_id as number,
-            name: company.name,
-            inn: company.inn,
-            website: company.website,
-          }))
-      : [];
+    recipientSearch.value = '';
+    selectedEmails.value = mailing
+      ? Array.from(new Set(mailing.recipients.map((recipient) => recipient.email.toLowerCase())))
+      : [HARDCODED_RECIPIENT_EMAIL];
+    if (editor.value) {
+      editor.value.commands.setContent(form.body || '');
+    }
   },
   { immediate: true },
 );
-
-const openPicker = (): void => {
-  pickerOpen.value = true;
-};
-
-const onProductsConfirm = (products: PickedMailingProduct[]): void => {
-  selectedProducts.value = products;
-};
-
-const clearProducts = (): void => {
-  selectedProducts.value = [];
-};
-
-const openCompaniesPicker = (): void => {
-  companiesPickerOpen.value = true;
-};
-
-const onCompaniesConfirm = (companies: PickedMailingCompany[]): void => {
-  selectedCompanies.value = companies;
-};
-
-const clearCompanies = (): void => {
-  selectedCompanies.value = [];
-};
 
 const close = (): void => {
   if (saving.value) return;
@@ -116,13 +211,34 @@ const submit = async (action: MailingAction): Promise<void> => {
     antMessage.warning('Укажите тему рассылки');
     return;
   }
+  if (action === 'send' && selectedEmails.value.length === 0) {
+    antMessage.warning('Выберите хотя бы одного получателя');
+    return;
+  }
+  const contactByEmail = new Map<string, number>();
+  for (const option of recipientOptions.value) {
+    if (option.contactId !== null) {
+      contactByEmail.set(option.email.toLowerCase(), option.contactId);
+    }
+  }
+  const contactIds: number[] = [];
+  const emails: string[] = [];
+  for (const email of selectedEmails.value) {
+    const contactId = contactByEmail.get(email);
+    if (contactId !== undefined) {
+      if (!contactIds.includes(contactId)) contactIds.push(contactId);
+    } else if (!emails.includes(email)) {
+      emails.push(email);
+    }
+  }
   const payload: MailingCreateRequest = {
     title,
     subject,
     body: form.body.trim() || null,
-    recipient_ids: [],
-    item_ids: selectedProducts.value.map((product) => product.id),
-    company_ids: selectedCompanies.value.map((company) => company.id),
+    contact_ids: contactIds,
+    emails,
+    item_ids: [],
+    company_ids: [],
     action,
   };
   savingAction.value = action;
@@ -170,70 +286,142 @@ const submit = async (action: MailingAction): Promise<void> => {
         />
       </label>
 
-      <label class="pf-mailing-form__field">
+      <div class="pf-mailing-form__field">
         <span>Текст письма</span>
-        <a-textarea
-          v-model:value="form.body"
-          :rows="4"
-          :disabled="saving"
-          placeholder="Текст рассылки (необязательно)"
-        />
-      </label>
+        <div class="pf-mailing-form__editor">
+          <div v-if="editor" class="pf-mailing-form__editor-toolbar">
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              :class="{ 'is-active': editor.isActive('bold') }"
+              title="Жирный"
+              :disabled="saving"
+              @click="editor.chain().focus().toggleBold().run()"
+            >
+              <BoldOutlined />
+            </button>
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              :class="{ 'is-active': editor.isActive('italic') }"
+              title="Курсив"
+              :disabled="saving"
+              @click="editor.chain().focus().toggleItalic().run()"
+            >
+              <ItalicOutlined />
+            </button>
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              :class="{ 'is-active': editor.isActive('underline') }"
+              title="Подчёркнутый"
+              :disabled="saving"
+              @click="editor.chain().focus().toggleUnderline().run()"
+            >
+              <UnderlineOutlined />
+            </button>
+            <span class="pf-mailing-form__editor-sep" />
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              :class="{ 'is-active': editor.isActive('bulletList') }"
+              title="Маркированный список"
+              :disabled="saving"
+              @click="editor.chain().focus().toggleBulletList().run()"
+            >
+              <UnorderedListOutlined />
+            </button>
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              :class="{ 'is-active': editor.isActive('orderedList') }"
+              title="Нумерованный список"
+              :disabled="saving"
+              @click="editor.chain().focus().toggleOrderedList().run()"
+            >
+              <OrderedListOutlined />
+            </button>
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              :class="{ 'is-active': editor.isActive('link') }"
+              title="Ссылка"
+              :disabled="saving"
+              @click="setLink"
+            >
+              <LinkOutlined />
+            </button>
+            <span class="pf-mailing-form__editor-sep" />
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              title="Отменить"
+              :disabled="saving || !editor.can().undo()"
+              @click="editor.chain().focus().undo().run()"
+            >
+              <UndoOutlined />
+            </button>
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              title="Повторить"
+              :disabled="saving || !editor.can().redo()"
+              @click="editor.chain().focus().redo().run()"
+            >
+              <RedoOutlined />
+            </button>
+          </div>
+          <EditorContent :editor="editor" class="pf-mailing-form__editor-body" />
+        </div>
+      </div>
 
       <section class="pf-mailing-form__section">
         <div class="pf-mailing-form__section-head">
-          <span>Получатель</span>
+          <span>Получатели</span>
+          <a-checkbox
+            :checked="allVisibleSelected"
+            :indeterminate="someVisibleSelected"
+            :disabled="saving || filteredRecipientOptions.length === 0"
+            @update:checked="toggleAllVisible"
+          >
+            Выбрать всех
+          </a-checkbox>
         </div>
-        <div class="pf-mailing-form__recipient pf-mailing-form__recipient--fixed">
-          <span class="pf-mailing-form__recipient-text">
-            <strong>{{ HARDCODED_RECIPIENT_EMAIL }}</strong>
-            <span>Отправитель: {{ HARDCODED_SENDER_EMAIL }}</span>
-            <small>Адрес захардкожен</small>
-          </span>
+        <a-input
+          v-model:value="recipientSearch"
+          allow-clear
+          placeholder="Поиск по e-mail или компании"
+          :disabled="saving"
+        />
+        <div v-if="recipientsLoading" class="pf-mailing-form__state">
+          <a-skeleton active :paragraph="{ rows: 2 }" />
+        </div>
+        <div v-else-if="recipientsError" class="pf-mailing-form__state">
+          <a-alert type="error" show-icon :message="recipientsError" />
+        </div>
+        <div v-else class="pf-mailing-form__recipients">
+          <div
+            v-for="option in filteredRecipientOptions"
+            :key="option.email.toLowerCase()"
+            class="pf-mailing-form__recipient"
+          >
+            <a-checkbox
+              :checked="isEmailSelected(option.email)"
+              :disabled="saving"
+              @update:checked="toggleRecipient(option.email, $event)"
+            />
+            <span class="pf-mailing-form__recipient-text">
+              <strong>{{ option.email }}</strong>
+              <span>{{ option.subtitle }}</span>
+            </span>
+          </div>
+          <div v-if="filteredRecipientOptions.length === 0" class="pf-mailing-form__empty">
+            Контакты не найдены
+          </div>
         </div>
         <small class="pf-mailing-form__hint">
-          Письмо уйдёт через Битрикс24 только на этот адрес.
+          Выбрано получателей: {{ selectedEmails.length }}
         </small>
-      </section>
-
-      <section class="pf-mailing-form__section">
-        <div class="pf-mailing-form__section-head">
-          <span>Товары в рассылке</span>
-          <a-button :disabled="saving" @click="openPicker">
-            <template #icon><PlusOutlined /></template>
-            {{ selectedProducts.length > 0 ? 'Изменить выбор' : 'Добавить товары' }}
-          </a-button>
-        </div>
-
-        <div v-if="selectedProducts.length > 0" class="pf-mailing-form__selected">
-          <span>Выбрано товаров: <strong>{{ selectedProducts.length }}</strong></span>
-          <a-button type="link" size="small" :disabled="saving" @click="clearProducts">
-            Очистить
-          </a-button>
-        </div>
-        <div v-else class="pf-mailing-form__empty">
-          Товары не выбраны — можно отправить текстовую рассылку.
-        </div>
-      </section>
-
-      <section class="pf-mailing-form__section">
-        <div class="pf-mailing-form__section-head">
-          <span>Компании в рассылке</span>
-          <a-button :disabled="saving" @click="openCompaniesPicker">
-            <template #icon><PlusOutlined /></template>
-            {{ selectedCompanies.length > 0 ? 'Изменить выбор' : 'Добавить компании' }}
-          </a-button>
-        </div>
-
-        <div v-if="selectedCompanies.length > 0" class="pf-mailing-form__selected">
-          <span>Выбрано компаний: <strong>{{ selectedCompanies.length }}</strong></span>
-          <a-button type="link" size="small" :disabled="saving" @click="clearCompanies">
-            Очистить
-          </a-button>
-        </div>
-        <div v-else class="pf-mailing-form__empty">
-          Компании не выбраны — можно отправить текстовую рассылку.
-        </div>
       </section>
     </div>
 
@@ -255,18 +443,6 @@ const submit = async (action: MailingAction): Promise<void> => {
         Отправить
       </a-button>
     </template>
-
-    <MailingProductsPicker
-      v-model:open="pickerOpen"
-      :selected="selectedProducts"
-      @confirm="onProductsConfirm"
-    />
-
-    <MailingCompaniesPicker
-      v-model:open="companiesPickerOpen"
-      :selected="selectedCompanies"
-      @confirm="onCompaniesConfirm"
-    />
   </a-modal>
 </template>
 
@@ -294,6 +470,97 @@ const submit = async (action: MailingAction): Promise<void> => {
 
   b {
     color: var(--pf-red);
+  }
+}
+
+.pf-mailing-form__editor {
+  overflow: hidden;
+  border: 1px solid var(--pf-border);
+  border-radius: 10px;
+  background: var(--pf-surface);
+}
+
+.pf-mailing-form__editor-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--pf-border);
+  background: var(--pf-surface-2);
+}
+
+.pf-mailing-form__editor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pf-text-2);
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+
+  &:hover:not(:disabled) {
+    background: var(--pf-surface-3);
+    color: var(--pf-text);
+  }
+
+  &.is-active {
+    border-color: var(--pf-primary);
+    background: var(--pf-primary);
+    color: #fff;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.pf-mailing-form__editor-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--pf-border);
+}
+
+.pf-mailing-form__editor-body {
+  :deep(.pf-mailing-form__editor-content) {
+    min-height: 140px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--pf-text);
+    outline: none;
+
+    > * + * {
+      margin-top: 6px;
+    }
+
+    ul,
+    ol {
+      padding-left: 22px;
+      list-style: disc;
+    }
+
+    ol {
+      list-style: decimal;
+    }
+
+    a {
+      color: var(--pf-primary);
+      text-decoration: underline;
+    }
   }
 }
 
@@ -337,8 +604,21 @@ const submit = async (action: MailingAction): Promise<void> => {
   cursor: pointer;
 }
 
-.pf-mailing-form__recipient--fixed {
-  cursor: default;
+.pf-mailing-form__recipients {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.pf-mailing-form__state {
+  padding: 4px 0;
+}
+
+.pf-mailing-form__hint {
+  font-size: 11.5px;
+  color: var(--pf-text-3);
 }
 
 .pf-mailing-form__recipient-text {
@@ -360,45 +640,6 @@ const submit = async (action: MailingAction): Promise<void> => {
   small {
     font-size: 11.5px;
     color: var(--pf-text-3);
-  }
-}
-
-.pf-mailing-form__hint {
-  font-size: 11.5px;
-  color: var(--pf-text-3);
-}
-
-.pf-mailing-form__products {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.pf-mailing-form__product {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--pf-border);
-  background: var(--pf-surface);
-}
-
-.pf-mailing-form__product-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-
-  strong {
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.35;
-  }
-
-  span {
-    font-size: 11.5px;
   }
 }
 

@@ -3,32 +3,24 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { message } from 'ant-design-vue';
-import {
-  ArrowLeftOutlined,
-  DownloadOutlined,
-  ReloadOutlined,
-  StopOutlined,
-} from '@ant-design/icons-vue';
+import { ArrowLeftOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons-vue';
 
 import {
   ApiError,
   cancelRun,
-  downloadRunExport,
   fetchRun,
   fetchRunLogs,
   fetchSources,
   getErrorMessage,
 } from '@/shared/api';
-import type { ExportFormat } from '@/shared/api/types';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useTaskMonitor } from '@/features/task-monitor/useTaskMonitor';
 import ContentSkeleton from '@/shared/ui/ContentSkeleton.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import { StatusBadge } from '@/entities/run';
 import PageHeader from '@/shared/ui/PageHeader.vue';
-import CompaniesExplorer from '@/widgets/CompaniesExplorer/CompaniesExplorer.vue';
+import ContactsExplorer from '@/widgets/ContactsExplorer/ContactsExplorer.vue';
 import LogConsole from '@/widgets/LogConsole/LogConsole.vue';
-import ProductsExplorer from '@/widgets/ProductsExplorer/ProductsExplorer.vue';
 import TaskProgress from '@/widgets/TaskProgress/TaskProgress.vue';
 
 const route = useRoute();
@@ -104,8 +96,20 @@ const currentSourceLabel = computed(() => {
   return match?.name ?? currentSource.value;
 });
 
+watch(
+  () => run.value?.status,
+  (status, previous) => {
+    if (
+      status !== previous &&
+      (status === 'completed' || status === 'failed' || status === 'cancelled')
+    ) {
+      void queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      void queryClient.invalidateQueries({ queryKey: ['contacts-summary', taskId.value] });
+    }
+  },
+);
+
 const activeTab = ref('logs');
-const exporting = ref<ExportFormat | null>(null);
 
 const cancelMutation = useMutation({
   mutationFn: () => cancelRun(taskId.value),
@@ -120,24 +124,14 @@ const cancelMutation = useMutation({
   },
 });
 
-const exportTask = async (format: ExportFormat): Promise<void> => {
-  exporting.value = format;
-  try {
-    await downloadRunExport(taskId.value, format);
-    message.success(`Экспорт ${format.toUpperCase()} сформирован`);
-  } catch (error) {
-    message.error(getErrorMessage(error));
-  } finally {
-    exporting.value = null;
-  }
-};
-
 const goBack = (): void => {
   void router.push({ name: 'tasks' });
 };
 
 const refreshAll = (): void => {
   void runQuery.refetch();
+  void queryClient.invalidateQueries({ queryKey: ['contacts'] });
+  void queryClient.invalidateQueries({ queryKey: ['contacts-summary', taskId.value] });
   if (auth.isSuperadmin) {
     void logsQuery.refetch();
   }
@@ -206,24 +200,6 @@ const refreshAll = (): void => {
               Отменить
             </a-button>
           </a-popconfirm>
-          <a-button
-            v-if="!isCompanySearch"
-            :loading="exporting === 'csv'"
-            :disabled="run.status === 'queued'"
-            @click="exportTask('csv')"
-          >
-            <template #icon><DownloadOutlined /></template>
-            Экспорт CSV
-          </a-button>
-          <a-button
-            v-if="!isCompanySearch"
-            :loading="exporting === 'xlsx'"
-            :disabled="run.status === 'queued'"
-            @click="exportTask('xlsx')"
-          >
-            <template #icon><DownloadOutlined /></template>
-            Экспорт XLSX
-          </a-button>
         </template>
       </PageHeader>
 
@@ -250,39 +226,15 @@ const refreshAll = (): void => {
             </template>
             <LogConsole :logs="logs" :connection-status="connectionStatus" />
           </a-tab-pane>
-          <a-tab-pane v-if="!isCompanySearch" key="products">
-            <template #tab>
-              Товары задачи
-              <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
-            </template>
-            <ProductsExplorer
-              :run-id="taskId"
-              :show-run-filter="false"
-              :show-export="false"
-            />
-          </a-tab-pane>
-          <a-tab-pane v-if="isCompanySearch" key="companies">
-            <template #tab>
-              Компании
-              <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
-            </template>
-            <CompaniesExplorer :run-id="taskId" />
+          <a-tab-pane key="contacts">
+            <template #tab>Контакты</template>
+            <ContactsExplorer :run-id="taskId" />
           </a-tab-pane>
         </a-tabs>
       </div>
 
       <div v-else class="pf-task-detail__results pf-card">
-        <div class="pf-task-detail__results-head">
-          <h3>{{ isCompanySearch ? 'Компании' : 'Товары задачи' }}</h3>
-          <span class="pf-task-detail__tab-count">{{ run.items_found }}</span>
-        </div>
-        <ProductsExplorer
-          v-if="!isCompanySearch"
-          :run-id="taskId"
-          :show-run-filter="false"
-          :show-export="false"
-        />
-        <CompaniesExplorer v-else :run-id="taskId" />
+        <ContactsExplorer :run-id="taskId" />
       </div>
     </template>
   </div>

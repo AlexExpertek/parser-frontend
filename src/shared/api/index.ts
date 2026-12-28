@@ -3,6 +3,7 @@ export * from './client';
 export * from './auth';
 export * from './runs';
 export * from './items';
+export * from './contacts';
 export * from './sources';
 export * from './companies';
 export * from './industries';

@@ -28,6 +28,30 @@ export const downloadRunExport = async (runId: number, format: ExportFormat): Pr
   downloadBlob(response.data, filename);
 };
 
+export interface ContactsExportFilters {
+  run_id?: number;
+  company_id?: number;
+  q?: string;
+  source_type?: string;
+  email_only?: boolean;
+}
+
+export const downloadContactsExport = async (
+  filters: ContactsExportFilters,
+  format: ExportFormat,
+): Promise<void> => {
+  const response = await api.get<Blob>('/contacts/export', {
+    params: cleanParams({ ...filters, format }),
+    responseType: 'blob',
+  });
+  const header = response.headers['content-disposition'];
+  const filename = filenameFromDisposition(
+    typeof header === 'string' ? header : undefined,
+    `contacts.${format}`,
+  );
+  downloadBlob(response.data, filename);
+};
+
 export const downloadProductsExport = async (
   filters: ProductsExportFilters,
   format: ExportFormat,
