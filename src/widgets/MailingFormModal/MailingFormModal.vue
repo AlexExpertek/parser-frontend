@@ -1,15 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { useQuery } from '@tanstack/vue-query';
 import { message as antMessage } from 'ant-design-vue';
 import { PlusOutlined } from '@ant-design/icons-vue';
 
-import {
-  createMailing,
-  fetchBitrixRecipients,
-  getErrorMessage,
-  updateMailing,
-} from '@/shared/api';
+import { createMailing, getErrorMessage, updateMailing } from '@/shared/api';
 import type {
   MailingAction,
   MailingCreateRequest,
@@ -21,6 +15,9 @@ import type {
 } from '@/shared/lib/mailings';
 import MailingCompaniesPicker from '@/widgets/MailingCompaniesPicker/MailingCompaniesPicker.vue';
 import MailingProductsPicker from '@/widgets/MailingProductsPicker/MailingProductsPicker.vue';
+
+const HARDCODED_RECIPIENT_EMAIL = 'klavrenuk@yandex.ru';
+const HARDCODED_SENDER_EMAIL = 'info@tdsm.ru';
 
 const props = defineProps<{
   open: boolean;
@@ -37,8 +34,6 @@ const form = reactive({
   subject: '',
   body: '',
 });
-const selectedRecipientIds = ref<number[]>([]);
-const pendingBitrixIds = ref<string[] | null>(null);
 const selectedProducts = ref<PickedMailingProduct[]>([]);
 const selectedCompanies = ref<PickedMailingCompany[]>([]);
 const pickerOpen = ref(false);
@@ -49,29 +44,6 @@ const isEdit = computed(() => Boolean(props.mailing));
 const saving = computed(() => savingAction.value !== null);
 const titleText = computed(() => (isEdit.value ? 'Редактировать рассылку' : 'Новая рассылка'));
 
-const recipientsQuery = useQuery({
-  queryKey: ['bitrix-recipients'],
-  queryFn: fetchBitrixRecipients,
-  enabled: computed(() => props.open),
-  staleTime: 5 * 60 * 1000,
-});
-
-const recipients = computed(() => recipientsQuery.data.value ?? []);
-const recipientsLoading = computed(
-  () => recipientsQuery.isPending.value && recipients.value.length === 0,
-);
-
-const applyPendingRecipients = (): void => {
-  if (pendingBitrixIds.value === null) return;
-  const ids = pendingBitrixIds.value;
-  if (recipients.value.length === 0 && ids.length > 0) return;
-  const wanted = new Set(ids);
-  selectedRecipientIds.value = recipients.value
-    .filter((contact) => wanted.has(contact.bitrix_id))
-    .map((contact) => contact.id);
-  pendingBitrixIds.value = null;
-};
-
 watch(
   () => [props.open, props.mailing] as const,
   ([open, mailing]) => {
@@ -79,11 +51,6 @@ watch(
     form.title = mailing?.title ?? '';
     form.subject = mailing?.subject ?? '';
     form.body = mailing?.body ?? '';
-    selectedRecipientIds.value = [];
-    pendingBitrixIds.value = mailing
-      ? mailing.recipients.map((recipient) => recipient.bitrix_id)
-      : null;
-    applyPendingRecipients();
     selectedProducts.value = mailing
       ? mailing.items
           .filter((item) => item.item_id !== null)
@@ -107,37 +74,6 @@ watch(
   },
   { immediate: true },
 );
-
-watch(recipients, () => {
-  applyPendingRecipients();
-});
-
-const isRecipientSelected = (recipientId: number): boolean => {
-  return selectedRecipientIds.value.includes(recipientId);
-};
-
-const toggleRecipient = (recipientId: number, checked: boolean): void => {
-  if (checked) {
-    if (!isRecipientSelected(recipientId)) {
-      selectedRecipientIds.value = [...selectedRecipientIds.value, recipientId];
-    }
-  } else {
-    selectedRecipientIds.value = selectedRecipientIds.value.filter((id) => id !== recipientId);
-  }
-};
-
-const allRecipientsSelected = computed(
-  () =>
-    recipients.value.length > 0 &&
-    recipients.value.every((contact) => isRecipientSelected(contact.id)),
-);
-const someRecipientsSelected = computed(
-  () => selectedRecipientIds.value.length > 0 && !allRecipientsSelected.value,
-);
-
-const toggleAllRecipients = (checked: boolean): void => {
-  selectedRecipientIds.value = checked ? recipients.value.map((contact) => contact.id) : [];
-};
 
 const openPicker = (): void => {
   pickerOpen.value = true;
@@ -180,15 +116,11 @@ const submit = async (action: MailingAction): Promise<void> => {
     antMessage.warning('Укажите тему рассылки');
     return;
   }
-  if (action === 'send' && selectedRecipientIds.value.length === 0) {
-    antMessage.warning('Выберите хотя бы одного получателя');
-    return;
-  }
   const payload: MailingCreateRequest = {
     title,
     subject,
     body: form.body.trim() || null,
-    recipient_ids: [...selectedRecipientIds.value],
+    recipient_ids: [],
     item_ids: selectedProducts.value.map((product) => product.id),
     company_ids: selectedCompanies.value.map((company) => company.id),
     action,
@@ -198,9 +130,7 @@ const submit = async (action: MailingAction): Promise<void> => {
     const saved = props.mailing
       ? await updateMailing(props.mailing.id, payload)
       : await createMailing(payload);
-    antMessage.success(
-      action === 'draft' ? 'Черновик сохранён' : 'Рассылка отправлена (имитация)',
-    );
+    antMessage.success(action === 'draft' ? 'Черновик сохранён' : 'Рассылка отправлена');
     emit('saved', saved);
     emit('update:open', false);
   } catch (error) {
@@ -252,47 +182,17 @@ const submit = async (action: MailingAction): Promise<void> => {
 
       <section class="pf-mailing-form__section">
         <div class="pf-mailing-form__section-head">
-          <span>Получатели из Битрикс24</span>
-          <a-checkbox
-            :checked="allRecipientsSelected"
-            :indeterminate="someRecipientsSelected"
-            :disabled="saving || recipients.length === 0"
-            @update:checked="toggleAllRecipients"
-          >
-            Выбрать всех
-          </a-checkbox>
+          <span>Получатель</span>
         </div>
-
-        <div v-if="recipientsLoading" class="pf-mailing-form__state">
-          <a-skeleton active :paragraph="{ rows: 2 }" />
-        </div>
-        <div v-else-if="recipientsQuery.isError.value" class="pf-mailing-form__state">
-          <a-alert
-            type="error"
-            show-icon
-            :message="getErrorMessage(recipientsQuery.error.value)"
-          />
-        </div>
-        <div v-else class="pf-mailing-form__recipients">
-          <div
-            v-for="contact in recipients"
-            :key="contact.id"
-            class="pf-mailing-form__recipient"
-          >
-            <a-checkbox
-              :checked="isRecipientSelected(contact.id)"
-              :disabled="saving"
-              @update:checked="toggleRecipient(contact.id, $event)"
-            />
-            <span class="pf-mailing-form__recipient-text">
-              <strong>{{ contact.name }}</strong>
-              <span>{{ contact.email }}</span>
-              <small v-if="contact.department">{{ contact.department }}</small>
-            </span>
-          </div>
+        <div class="pf-mailing-form__recipient pf-mailing-form__recipient--fixed">
+          <span class="pf-mailing-form__recipient-text">
+            <strong>{{ HARDCODED_RECIPIENT_EMAIL }}</strong>
+            <span>Отправитель: {{ HARDCODED_SENDER_EMAIL }}</span>
+            <small>Адрес захардкожен</small>
+          </span>
         </div>
         <small class="pf-mailing-form__hint">
-          Выбрано получателей: {{ selectedRecipientIds.length }}
+          Письмо уйдёт через Битрикс24 только на этот адрес.
         </small>
       </section>
 
@@ -426,16 +326,6 @@ const submit = async (action: MailingAction): Promise<void> => {
   }
 }
 
-.pf-mailing-form__state {
-  padding: 4px 0;
-}
-
-.pf-mailing-form__recipients {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .pf-mailing-form__recipient {
   display: flex;
   align-items: flex-start;
@@ -445,6 +335,10 @@ const submit = async (action: MailingAction): Promise<void> => {
   border: 1px solid var(--pf-border);
   background: var(--pf-surface);
   cursor: pointer;
+}
+
+.pf-mailing-form__recipient--fixed {
+  cursor: default;
 }
 
 .pf-mailing-form__recipient-text {
