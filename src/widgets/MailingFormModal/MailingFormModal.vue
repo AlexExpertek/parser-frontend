@@ -1,21 +1,31 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useQuery } from '@tanstack/vue-query';
-import { message as antMessage } from 'ant-design-vue';
+import { message as antMessage, Upload } from 'ant-design-vue';
+import type { UploadFile } from 'ant-design-vue';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import {
   BoldOutlined,
+  DeleteOutlined,
   ItalicOutlined,
   LinkOutlined,
   OrderedListOutlined,
+  PaperClipOutlined,
   RedoOutlined,
   UnderlineOutlined,
   UndoOutlined,
   UnorderedListOutlined,
+  UploadOutlined,
 } from '@ant-design/icons-vue';
 
-import { createMailing, fetchContacts, getErrorMessage, updateMailing } from '@/shared/api';
+import {
+  createMailing,
+  fetchContacts,
+  getErrorMessage,
+  updateMailing,
+  uploadMailingAttachment,
+} from '@/shared/api';
 import type {
   MailingAction,
   MailingCreateRequest,
@@ -25,6 +35,8 @@ import { contactSourceLabel } from '@/shared/lib/contacts';
 
 const HARDCODED_RECIPIENT_EMAIL = 'klavrenuk@yandex.ru';
 const HARDCODED_SENDER_EMAIL = 'info@tdsm.ru';
+const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
+const MAX_ATTACHMENTS = 10;
 
 interface RecipientOption {
   email: string;
@@ -49,6 +61,7 @@ const form = reactive({
 });
 const selectedEmails = ref<string[]>([]);
 const recipientSearch = ref('');
+const fileList = ref<UploadFile[]>([]);
 const savingAction = ref<MailingAction | null>(null);
 
 const isEdit = computed(() => Boolean(props.mailing));
@@ -187,12 +200,50 @@ watch(
     selectedEmails.value = mailing
       ? Array.from(new Set(mailing.recipients.map((recipient) => recipient.email.toLowerCase())))
       : [HARDCODED_RECIPIENT_EMAIL];
+    fileList.value = mailing
+      ? (mailing.attachments ?? []).map((attachment) => ({
+          uid: `existing-${attachment.id}`,
+          name: attachment.filename,
+          status: 'done',
+          size: attachment.size,
+        }))
+      : [];
     if (editor.value) {
       editor.value.commands.setContent(form.body || '');
     }
   },
   { immediate: true },
 );
+
+const beforeUpload = (file: File): boolean | typeof Upload.LIST_IGNORE => {
+  if (file.size > MAX_ATTACHMENT_SIZE) {
+    antMessage.warning(`Файл «${file.name}» больше 10 МБ`);
+    return Upload.LIST_IGNORE;
+  }
+  return false;
+};
+
+const removeFile = (uid: string | number | undefined): void => {
+  fileList.value = fileList.value.filter((item) => item.uid !== uid);
+};
+
+const formatAttachmentSize = (size: number): string => {
+  if (size >= 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} МБ`;
+  if (size >= 1024) return `${Math.max(1, Math.round(size / 1024))} КБ`;
+  return `${size} Б`;
+};
+
+const readFileAsBase64 = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIndex = result.indexOf(',');
+      resolve(commaIndex >= 0 ? result.slice(commaIndex + 1) : result);
+    };
+    reader.onerror = () => reject(new Error(`Не удалось прочитать файл «${file.name}»`));
+    reader.readAsDataURL(file);
+  });
 
 const close = (): void => {
   if (saving.value) return;
@@ -231,18 +282,45 @@ const submit = async (action: MailingAction): Promise<void> => {
       emails.push(email);
     }
   }
-  const payload: MailingCreateRequest = {
-    title,
-    subject,
-    body: form.body.trim() || null,
-    contact_ids: contactIds,
-    emails,
-    item_ids: [],
-    company_ids: [],
-    action,
-  };
+  if (fileList.value.length > MAX_ATTACHMENTS) {
+    antMessage.warning(`Можно прикрепить не более ${MAX_ATTACHMENTS} файлов`);
+    return;
+  }
   savingAction.value = action;
   try {
+    const attachmentIds: number[] = [];
+    for (const fileItem of fileList.value) {
+      const uid = String(fileItem.uid ?? '');
+      if (uid.startsWith('existing-')) {
+        const existingId = Number(uid.slice('existing-'.length));
+        if (Number.isFinite(existingId)) attachmentIds.push(existingId);
+        continue;
+      }
+      const originFile = fileItem.originFileObj as File | undefined;
+      if (!originFile) continue;
+      if (originFile.size > MAX_ATTACHMENT_SIZE) {
+        antMessage.warning(`Файл «${originFile.name}» больше 10 МБ`);
+        return;
+      }
+      const dataBase64 = await readFileAsBase64(originFile);
+      const uploaded = await uploadMailingAttachment({
+        filename: originFile.name,
+        content_type: originFile.type || null,
+        data_base64: dataBase64,
+      });
+      attachmentIds.push(uploaded.id);
+    }
+    const payload: MailingCreateRequest = {
+      title,
+      subject,
+      body: form.body.trim() || null,
+      contact_ids: contactIds,
+      emails,
+      attachment_ids: attachmentIds,
+      item_ids: [],
+      company_ids: [],
+      action,
+    };
     const saved = props.mailing
       ? await updateMailing(props.mailing.id, payload)
       : await createMailing(payload);
@@ -374,6 +452,52 @@ const submit = async (action: MailingAction): Promise<void> => {
           <EditorContent :editor="editor" class="pf-mailing-form__editor-body" />
         </div>
       </div>
+
+      <section class="pf-mailing-form__section">
+        <div class="pf-mailing-form__section-head">
+          <span>Вложение</span>
+          <small class="pf-mailing-form__hint">Файл или презентация, до 10 МБ</small>
+        </div>
+        <a-upload-dragger
+          v-model:file-list="fileList"
+          class="pf-mailing-form__upload"
+          :before-upload="beforeUpload"
+          :max-count="MAX_ATTACHMENTS"
+          :disabled="saving"
+          :show-upload-list="false"
+          multiple
+        >
+          <div class="pf-mailing-form__dropzone">
+            <span class="pf-mailing-form__dropzone-icon"><UploadOutlined /></span>
+            <span class="pf-mailing-form__dropzone-text">
+              <strong>Прикрепить файл</strong>
+              <span>Перетащите файл сюда или нажмите, чтобы выбрать</span>
+            </span>
+          </div>
+        </a-upload-dragger>
+        <div v-if="fileList.length > 0" class="pf-mailing-form__files">
+          <div
+            v-for="fileItem in fileList"
+            :key="String(fileItem.uid)"
+            class="pf-mailing-form__file"
+          >
+            <span class="pf-mailing-form__file-icon"><PaperClipOutlined /></span>
+            <span class="pf-mailing-form__file-text">
+              <strong :title="fileItem.name">{{ fileItem.name }}</strong>
+              <span v-if="fileItem.size">{{ formatAttachmentSize(fileItem.size) }}</span>
+            </span>
+            <button
+              type="button"
+              class="pf-mailing-form__file-remove"
+              title="Удалить"
+              :disabled="saving"
+              @click.stop="removeFile(fileItem.uid)"
+            >
+              <DeleteOutlined />
+            </button>
+          </div>
+        </div>
+      </section>
 
       <section class="pf-mailing-form__section">
         <div class="pf-mailing-form__section-head">
@@ -561,6 +685,204 @@ const submit = async (action: MailingAction): Promise<void> => {
       color: var(--pf-primary);
       text-decoration: underline;
     }
+  }
+}
+
+.pf-mailing-form__upload {
+  display: block;
+
+  :deep(.ant-upload-drag) {
+    border: 1px dashed var(--pf-border);
+    border-radius: 12px;
+    background: var(--pf-surface);
+    transition:
+      border-color 0.18s ease,
+      background 0.18s ease,
+      box-shadow 0.18s ease,
+      transform 0.18s ease;
+  }
+
+  :deep(.ant-upload-drag .ant-upload-btn) {
+    padding: 0;
+  }
+
+  :deep(.ant-upload-drag .ant-upload) {
+    padding: 0;
+  }
+
+  :deep(.ant-upload-drag:hover) {
+    border-color: var(--pf-primary);
+    background: color-mix(in srgb, var(--pf-primary) 6%, var(--pf-surface));
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--pf-primary) 16%, transparent);
+    transform: translateY(-1px);
+
+    .pf-mailing-form__dropzone-icon {
+      border-color: transparent;
+      background: var(--pf-primary);
+      color: #fff;
+      transform: scale(1.04);
+    }
+  }
+
+  :deep(.ant-upload-drag.ant-upload-drag-hover) {
+    border-color: var(--pf-primary);
+    background: color-mix(in srgb, var(--pf-primary) 10%, var(--pf-surface));
+    box-shadow: 0 10px 26px color-mix(in srgb, var(--pf-primary) 22%, transparent);
+    transform: translateY(-1px);
+  }
+
+  :deep(.ant-upload-drag.ant-upload-disabled) {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+.pf-mailing-form__dropzone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.pf-mailing-form__dropzone-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--pf-border);
+  border-radius: 11px;
+  background: var(--pf-surface-2);
+  color: var(--pf-primary);
+  font-size: 18px;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.pf-mailing-form__dropzone-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--pf-text);
+  }
+
+  span {
+    font-size: 12px;
+    color: var(--pf-text-3);
+  }
+}
+
+.pf-mailing-form__files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pf-mailing-form__file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--pf-border);
+  border-radius: 10px;
+  background: var(--pf-surface);
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--pf-primary) 45%, var(--pf-border));
+    background: color-mix(in srgb, var(--pf-primary) 5%, var(--pf-surface));
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--pf-primary) 10%, transparent);
+    transform: translateY(-1px);
+
+    .pf-mailing-form__file-remove {
+      opacity: 1;
+    }
+  }
+}
+
+.pf-mailing-form__file-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pf-primary) 12%, var(--pf-surface));
+  color: var(--pf-primary);
+  font-size: 14px;
+}
+
+.pf-mailing-form__file-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--pf-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    font-size: 11px;
+    color: var(--pf-text-3);
+  }
+}
+
+.pf-mailing-form__file-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pf-text-3);
+  cursor: pointer;
+  opacity: 0.55;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    opacity 0.16s ease,
+    transform 0.16s ease;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--pf-red) 12%, transparent);
+    color: var(--pf-red);
+    opacity: 1;
+    transform: scale(1.06);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
   }
 }
 

@@ -255,6 +255,22 @@ const remove = async (): Promise<void> => {
         <span class="pf-muted">Товары и компании не выбраны — текстовая рассылка</span>
       </section>
 
+      <section v-if="mailing.attachments.length > 0" class="pf-mailing-detail__section">
+        <h3>Вложения ({{ mailing.attachments.length }})</h3>
+        <div class="pf-mailing-detail__list">
+          <div
+            v-for="attachment in mailing.attachments"
+            :key="attachment.id"
+            class="pf-mailing-detail__recipient"
+          >
+            <div>
+              <strong>{{ attachment.filename }}</strong>
+              <span class="pf-muted">{{ Math.max(1, Math.round(attachment.size / 1024)) }} КБ</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="pf-mailing-detail__section">
         <h3>Получатели ({{ mailing.recipients.length }})</h3>
         <div v-if="mailing.recipients.length > 0" class="pf-mailing-detail__list">

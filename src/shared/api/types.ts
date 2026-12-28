@@ -315,9 +315,24 @@ export interface MailingCreateRequest {
   body?: string | null;
   contact_ids: number[];
   emails: string[];
+  attachment_ids: number[];
   item_ids: number[];
   company_ids: number[];
   action: MailingAction;
+}
+
+export interface MailingAttachmentInfo {
+  id: number;
+  filename: string;
+  content_type: string | null;
+  size: number;
+  created_at: string;
+}
+
+export interface MailingAttachmentUploadRequest {
+  filename: string;
+  content_type?: string | null;
+  data_base64: string;
 }
 
 export interface MailingRecipient {
@@ -377,12 +392,14 @@ export interface MailingResponse {
   error_message: string | null;
   items_count: number;
   companies_count: number;
+  attachments_count: number;
 }
 
 export interface MailingDetailResponse extends MailingResponse {
   recipients: MailingRecipient[];
   items: MailingProductItem[];
   companies: MailingCompanySnapshot[];
+  attachments: MailingAttachmentInfo[];
   logs: MailingLog[];
 }
 

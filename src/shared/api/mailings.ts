@@ -1,6 +1,8 @@
 import { api } from './client';
 import type {
   BitrixRecipient,
+  MailingAttachmentInfo,
+  MailingAttachmentUploadRequest,
   MailingContentFilter,
   MailingCreateRequest,
   MailingDetailResponse,
@@ -21,6 +23,13 @@ export interface MailingsQuery {
 
 export const fetchBitrixRecipients = async (): Promise<BitrixRecipient[]> => {
   const response = await api.get<BitrixRecipient[]>('/mailings/recipients');
+  return response.data;
+};
+
+export const uploadMailingAttachment = async (
+  payload: MailingAttachmentUploadRequest,
+): Promise<MailingAttachmentInfo> => {
+  const response = await api.post<MailingAttachmentInfo>('/mailings/attachments', payload);
   return response.data;
 };
 
