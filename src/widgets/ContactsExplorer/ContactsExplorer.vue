@@ -16,6 +16,7 @@ import {
   downloadContactsExport,
   fetchCompanies,
   fetchContacts,
+  fetchIndustries,
   getErrorMessage,
 } from '@/shared/api';
 import type { ContactResponse, ExportFormat } from '@/shared/api/types';
@@ -25,6 +26,7 @@ import {
   contactSourceLabel,
 } from '@/shared/lib/contacts';
 import { formatDateTime } from '@/shared/lib/format';
+import { flattenIndustryOptions } from '@/shared/lib/industries';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import TableSkeleton from '@/shared/ui/TableSkeleton.vue';
@@ -39,6 +41,7 @@ const page = ref(1);
 const searchInput = ref('');
 const appliedSearch = ref('');
 const sourceType = ref<string | undefined>(undefined);
+const industryId = ref<number | undefined>(undefined);
 const emailOnly = ref(false);
 const exporting = ref<ExportFormat | null>(null);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +57,7 @@ onBeforeUnmount(() => {
   if (searchTimer) clearTimeout(searchTimer);
 });
 
-watch([appliedSearch, sourceType, emailOnly], () => {
+watch([appliedSearch, sourceType, industryId, emailOnly], () => {
   page.value = 1;
 });
 
@@ -65,8 +68,22 @@ watch(
     searchInput.value = '';
     appliedSearch.value = '';
     sourceType.value = undefined;
+    industryId.value = undefined;
     emailOnly.value = false;
   },
+);
+
+const industriesQuery = useQuery({
+  queryKey: ['industries'],
+  queryFn: fetchIndustries,
+  staleTime: 5 * 60 * 1000,
+});
+
+const industryOptions = computed(() =>
+  flattenIndustryOptions(industriesQuery.data.value ?? []).map((option) => ({
+    value: option.value,
+    label: option.label,
+  })),
 );
 
 const query = useQuery({
@@ -76,6 +93,7 @@ const query = useQuery({
       runId: props.runId,
       q: appliedSearch.value,
       sourceType: sourceType.value ?? null,
+      industryId: industryId.value ?? null,
       emailOnly: emailOnly.value,
       page: page.value,
     },
@@ -85,6 +103,7 @@ const query = useQuery({
       run_id: props.runId,
       q: appliedSearch.value || undefined,
       source_type: sourceType.value || undefined,
+      industry_id: industryId.value || undefined,
       email_only: emailOnly.value ? true : undefined,
       limit: PAGE_SIZE,
       offset: (page.value - 1) * PAGE_SIZE,
@@ -113,10 +132,11 @@ const pageError = computed(() => getErrorMessage(query.error.value));
 const columns: TableColumnsType<ContactResponse> = [
   { title: 'E-mail', key: 'email', width: 220 },
   { title: 'Телефон', key: 'phone', width: 170 },
-  { title: 'Компания', key: 'company', width: 220 },
-  { title: 'Источник', key: 'source_type', width: 140 },
-  { title: 'Где найден', key: 'context', width: 320 },
-  { title: 'Дата', key: 'created_at', width: 150 },
+  { title: 'Компания', key: 'company', width: 200 },
+  { title: 'Источник', key: 'source_type', width: 130 },
+  { title: 'Сферы', key: 'industries', width: 200 },
+  { title: 'Где найден', key: 'context', width: 300 },
+  { title: 'Дата', key: 'created_at', width: 145 },
 ];
 
 const onPageChange = (next: number): void => {
@@ -138,6 +158,7 @@ const exportContacts = async (format: ExportFormat): Promise<void> => {
         q: appliedSearch.value || undefined,
         source_type: sourceType.value || undefined,
         email_only: emailOnly.value ? true : undefined,
+        industry_id: industryId.value || undefined,
       },
       format,
     );
@@ -179,6 +200,15 @@ defineExpose({ refresh });
         placeholder="Источник"
         class="pf-contacts__source"
         :options="CONTACT_SOURCE_OPTIONS"
+      />
+      <a-select
+        v-model:value="industryId"
+        allow-clear
+        show-search
+        option-filter-prop="label"
+        placeholder="Сфера"
+        class="pf-contacts__industry"
+        :options="industryOptions"
       />
       <a-checkbox v-model:checked="emailOnly">Только e-mail</a-checkbox>
       <a-button :loading="query.isFetching.value" @click="refresh">
@@ -223,7 +253,7 @@ defineExpose({ refresh });
           :data-source="contacts"
           :pagination="false"
           row-key="id"
-          :scroll="{ x: 1220 }"
+          :scroll="{ x: 1400 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'email'">
@@ -245,6 +275,14 @@ defineExpose({ refresh });
               <a-tag :color="contactSourceColor(record.source_type)">
                 {{ contactSourceLabel(record.source_type) }}
               </a-tag>
+            </template>
+            <template v-else-if="column.key === 'industries'">
+              <div v-if="record.industries.length > 0" class="pf-contacts__industries">
+                <a-tag v-for="industry in record.industries" :key="industry.id">
+                  {{ industry.name }}
+                </a-tag>
+              </div>
+              <span v-else class="pf-muted">—</span>
             </template>
             <template v-else-if="column.key === 'context'">
               <div class="pf-contacts__context">
@@ -324,6 +362,16 @@ defineExpose({ refresh });
 
 .pf-contacts__source {
   width: 180px;
+}
+
+.pf-contacts__industry {
+  width: 240px;
+}
+
+.pf-contacts__industries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .pf-contacts__card {

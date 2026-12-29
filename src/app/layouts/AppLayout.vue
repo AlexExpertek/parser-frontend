@@ -5,7 +5,6 @@ import { message } from 'ant-design-vue';
 import type { Component } from 'vue';
 import {
   ApartmentOutlined,
-  BankOutlined,
   CloseOutlined,
   DashboardOutlined,
   GlobalOutlined,
@@ -29,8 +28,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { key: 'tasks', label: 'Задачи', to: '/tasks', icon: UnorderedListOutlined },
-  { key: 'companies', label: 'Компании', to: '/companies', icon: BankOutlined },
-  // Страница /products скрыта из меню, но маршрут и сама страница сохранены.
+  // Страницы /companies и /products скрыты из меню, но маршруты и сами страницы сохранены.
   { key: 'industries', label: 'Сферы', to: '/industries', icon: ApartmentOutlined },
   { key: 'mailings', label: 'Рассылки', to: '/mailings', icon: MailOutlined },
   { key: 'sources', label: 'Источники', to: '/sources', icon: GlobalOutlined },

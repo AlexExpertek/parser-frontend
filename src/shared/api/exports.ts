@@ -34,6 +34,7 @@ export interface ContactsExportFilters {
   q?: string;
   source_type?: string;
   email_only?: boolean;
+  industry_id?: number;
 }
 
 export const downloadContactsExport = async (

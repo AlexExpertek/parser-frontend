@@ -225,6 +225,7 @@ export interface ContactResponse {
   source_type: string;
   source_url: string | null;
   context_name: string | null;
+  industries: IndustryBrief[];
   created_at: string;
 }
 
@@ -236,6 +237,7 @@ export interface ContactsQuery {
   q?: string;
   source_type?: string;
   email_only?: boolean;
+  industry_id?: number;
   limit?: number;
   offset?: number;
 }

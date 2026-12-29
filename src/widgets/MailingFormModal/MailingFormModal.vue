@@ -22,6 +22,7 @@ import {
 import {
   createMailing,
   fetchContacts,
+  fetchIndustries,
   getErrorMessage,
   updateMailing,
   uploadMailingAttachment,
@@ -32,6 +33,7 @@ import type {
   MailingDetailResponse,
 } from '@/shared/api/types';
 import { contactSourceLabel } from '@/shared/lib/contacts';
+import { flattenIndustryOptions } from '@/shared/lib/industries';
 
 const HARDCODED_RECIPIENT_EMAIL = 'klavrenuk@yandex.ru';
 const HARDCODED_SENDER_EMAIL = 'info@tdsm.ru';
@@ -61,6 +63,7 @@ const form = reactive({
 });
 const selectedEmails = ref<string[]>([]);
 const recipientSearch = ref('');
+const industryFilter = ref<number | undefined>(undefined);
 const fileList = ref<UploadFile[]>([]);
 const savingAction = ref<MailingAction | null>(null);
 
@@ -108,9 +111,28 @@ const setLink = (): void => {
   instance.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
 };
 
+const industriesQuery = useQuery({
+  queryKey: ['industries'],
+  queryFn: fetchIndustries,
+  enabled: computed(() => props.open),
+  staleTime: 5 * 60 * 1000,
+});
+
+const industryOptions = computed(() =>
+  flattenIndustryOptions(industriesQuery.data.value ?? []).map((option) => ({
+    value: option.value,
+    label: option.label,
+  })),
+);
+
 const contactsQuery = useQuery({
-  queryKey: ['mailing-recipient-contacts'],
-  queryFn: () => fetchContacts({ email_only: true, limit: 500 }),
+  queryKey: computed(() => ['mailing-recipient-contacts', industryFilter.value ?? null]),
+  queryFn: () =>
+    fetchContacts({
+      email_only: true,
+      limit: 500,
+      industry_id: industryFilter.value || undefined,
+    }),
   enabled: computed(() => props.open),
   staleTime: 30 * 1000,
 });
@@ -131,10 +153,13 @@ const recipientOptions = computed<RecipientOption[]>(() => {
     if (seen.has(key)) continue;
     seen.add(key);
     const details = [contact.company_name, contact.context_name].filter(Boolean).join(' · ');
-    const source = contactSourceLabel(contact.source_type);
+    const spheres = (contact.industries ?? []).map((industry) => industry.name).join(', ');
+    const subtitle = [contactSourceLabel(contact.source_type), details, spheres]
+      .filter(Boolean)
+      .join(' · ');
     options.push({
       email,
-      subtitle: details ? `${source} · ${details}` : source,
+      subtitle,
       contactId: contact.id,
     });
   }
@@ -197,6 +222,7 @@ watch(
     form.subject = mailing?.subject ?? '';
     form.body = mailing?.body ?? '';
     recipientSearch.value = '';
+    industryFilter.value = undefined;
     selectedEmails.value = mailing
       ? Array.from(new Set(mailing.recipients.map((recipient) => recipient.email.toLowerCase())))
       : [HARDCODED_RECIPIENT_EMAIL];
@@ -511,12 +537,24 @@ const submit = async (action: MailingAction): Promise<void> => {
             Выбрать всех
           </a-checkbox>
         </div>
-        <a-input
-          v-model:value="recipientSearch"
-          allow-clear
-          placeholder="Поиск по e-mail или компании"
-          :disabled="saving"
-        />
+        <div class="pf-mailing-form__recipient-filters">
+          <a-input
+            v-model:value="recipientSearch"
+            allow-clear
+            placeholder="Поиск по e-mail или компании"
+            :disabled="saving"
+          />
+          <a-select
+            v-model:value="industryFilter"
+            allow-clear
+            show-search
+            option-filter-prop="label"
+            placeholder="Сфера"
+            class="pf-mailing-form__industry"
+            :disabled="saving"
+            :options="industryOptions"
+          />
+        </div>
         <div v-if="recipientsLoading" class="pf-mailing-form__state">
           <a-skeleton active :paragraph="{ rows: 2 }" />
         </div>
@@ -924,6 +962,17 @@ const submit = async (action: MailingAction): Promise<void> => {
   border: 1px solid var(--pf-border);
   background: var(--pf-surface);
   cursor: pointer;
+}
+
+.pf-mailing-form__recipient-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-mailing-form__industry {
+  width: 240px;
+  max-width: 100%;
 }
 
 .pf-mailing-form__recipients {
