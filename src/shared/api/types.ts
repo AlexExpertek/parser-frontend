@@ -211,6 +211,16 @@ export interface ItemsQuery {
   source_id?: number;
   q?: string;
   industry_id?: number;
+  sort_by?:
+    | 'name'
+    | 'article'
+    | 'contacts'
+    | 'source'
+    | 'keywords'
+    | 'industries'
+    | 'created_at'
+    | 'id';
+  sort_order?: 'asc' | 'desc';
   limit?: number;
   offset?: number;
 }

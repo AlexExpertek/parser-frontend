@@ -42,6 +42,27 @@ const props = withDefaults(
 
 const PAGE_SIZE = 50;
 
+type ProductSortKey =
+  | 'name'
+  | 'article'
+  | 'contacts'
+  | 'source'
+  | 'keywords'
+  | 'industries'
+  | 'created_at';
+
+const SORT_KEYS: ProductSortKey[] = [
+  'name',
+  'article',
+  'contacts',
+  'source',
+  'keywords',
+  'industries',
+  'created_at',
+];
+const DEFAULT_SORT_BY: ProductSortKey = 'created_at';
+const DEFAULT_SORT_ORDER: 'asc' | 'desc' = 'desc';
+
 const route = useRoute();
 const router = useRouter();
 const queryClient = useQueryClient();
@@ -59,6 +80,11 @@ const queryPositiveInt = (value: unknown): number | undefined => {
   if (!raw) return undefined;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
+};
+
+const parseSortBy = (value: unknown): ProductSortKey => {
+  const raw = queryString(value);
+  return (SORT_KEYS as string[]).includes(raw) ? (raw as ProductSortKey) : DEFAULT_SORT_BY;
 };
 
 const normalizeQuery = (query: Record<string, unknown>): Record<string, string> => {
@@ -88,6 +114,12 @@ const sourceIdFilter = ref<number | undefined>(
 const searchInput = ref(props.syncUrl ? queryString(route.query.q) : '');
 const debouncedSearch = ref(searchInput.value);
 const page = ref(props.syncUrl ? (queryPositiveInt(route.query.page) ?? 1) : 1);
+const sortBy = ref<ProductSortKey>(
+  props.syncUrl ? parseSortBy(route.query.sort_by) : DEFAULT_SORT_BY,
+);
+const sortOrder = ref<'asc' | 'desc'>(
+  props.syncUrl && queryString(route.query.sort_order) === 'asc' ? 'asc' : DEFAULT_SORT_ORDER,
+);
 
 let searchTimer: number | null = null;
 
@@ -96,6 +128,10 @@ const desiredQuery = (): Record<string, string> => {
   if (runIdFilter.value) query.run_id = String(runIdFilter.value);
   if (sourceIdFilter.value) query.source_id = String(sourceIdFilter.value);
   if (debouncedSearch.value) query.q = debouncedSearch.value;
+  if (sortBy.value !== DEFAULT_SORT_BY) query.sort_by = sortBy.value;
+  if (sortBy.value !== DEFAULT_SORT_BY || sortOrder.value !== DEFAULT_SORT_ORDER) {
+    query.sort_order = sortOrder.value;
+  }
   if (page.value > 1) query.page = String(page.value);
   return query;
 };
@@ -107,7 +143,7 @@ const pushQuery = (): void => {
   void router.replace({ query: desired });
 };
 
-watch([runIdFilter, sourceIdFilter, debouncedSearch, page], () => {
+watch([runIdFilter, sourceIdFilter, debouncedSearch, page, sortBy, sortOrder], () => {
   pushQuery();
 });
 
@@ -122,6 +158,9 @@ if (props.syncUrl) {
       sourceIdFilter.value = queryPositiveInt(query.source_id);
       searchInput.value = nextSearch;
       debouncedSearch.value = nextSearch;
+      sortBy.value = parseSortBy(query.sort_by);
+      sortOrder.value =
+        queryString(query.sort_order) === 'asc' ? 'asc' : DEFAULT_SORT_ORDER;
       page.value = queryPositiveInt(query.page) ?? 1;
     },
   );
@@ -162,6 +201,8 @@ const resetFilters = (): void => {
   sourceIdFilter.value = undefined;
   searchInput.value = '';
   debouncedSearch.value = '';
+  sortBy.value = DEFAULT_SORT_BY;
+  sortOrder.value = DEFAULT_SORT_ORDER;
   page.value = 1;
 };
 
@@ -179,6 +220,8 @@ const itemsQuery = useQuery({
           {
             source_id: sourceIdFilter.value,
             q: debouncedSearch.value,
+            sort_by: sortBy.value,
+            sort_order: sortOrder.value,
             page: page.value,
             industry_id: props.industryId ?? null,
           },
@@ -189,6 +232,8 @@ const itemsQuery = useQuery({
             run_id: runIdFilter.value,
             source_id: sourceIdFilter.value,
             q: debouncedSearch.value,
+            sort_by: sortBy.value,
+            sort_order: sortOrder.value,
             page: page.value,
             industry_id: props.industryId ?? null,
           },
@@ -199,6 +244,8 @@ const itemsQuery = useQuery({
       source_id: sourceIdFilter.value,
       q: debouncedSearch.value || undefined,
       industry_id: props.industryId,
+      sort_by: sortBy.value,
+      sort_order: sortOrder.value,
       limit: PAGE_SIZE,
       offset: (page.value - 1) * PAGE_SIZE,
     };
@@ -283,15 +330,52 @@ const exportProducts = async (format: ExportFormat): Promise<void> => {
   }
 };
 
-const columns: TableColumnsType<ItemResponse> = [
-  { title: 'Наименование', key: 'name', width: 250 },
-  { title: 'Артикул', key: 'article', width: 105 },
-  { title: 'Контакты', key: 'contacts', width: 160 },
-  { title: 'Источник', key: 'source', width: 105 },
-  { title: 'Ключевые слова', key: 'keywords', width: 160 },
-  { title: 'Сферы', key: 'industries', width: 150 },
-  { title: 'Дата', key: 'created_at', width: 130 },
-];
+const columns = computed<TableColumnsType<ItemResponse>>(() => {
+  const sortable = (key: ProductSortKey, title: string, width: number) => ({
+    title,
+    key,
+    width,
+    sorter: true,
+    sortDirections: ['ascend', 'descend'] as ('ascend' | 'descend')[],
+    sortOrder:
+      sortBy.value === key
+        ? sortOrder.value === 'asc'
+          ? ('ascend' as const)
+          : ('descend' as const)
+        : null,
+  });
+  return [
+    sortable('name', 'Наименование', 250),
+    sortable('article', 'Артикул', 105),
+    sortable('contacts', 'Контакты', 160),
+    sortable('source', 'Источник', 105),
+    sortable('keywords', 'Ключевые слова', 160),
+    sortable('industries', 'Сферы', 150),
+    sortable('created_at', 'Дата', 150),
+  ];
+});
+
+interface TableSorter {
+  columnKey?: string;
+  order?: 'ascend' | 'descend' | null;
+}
+
+const onTableChange = (
+  _pagination: unknown,
+  _filters: unknown,
+  sorter: TableSorter | TableSorter[],
+): void => {
+  const active = Array.isArray(sorter) ? sorter[0] : sorter;
+  const key = active?.columnKey as ProductSortKey | undefined;
+  if (key && SORT_KEYS.includes(key) && active?.order) {
+    sortBy.value = key;
+    sortOrder.value = active.order === 'ascend' ? 'asc' : 'desc';
+  } else {
+    sortBy.value = DEFAULT_SORT_BY;
+    sortOrder.value = DEFAULT_SORT_ORDER;
+  }
+  page.value = 1;
+};
 
 const drawerOpen = ref(false);
 const selectedItem = ref<ItemResponse | null>(null);
@@ -422,6 +506,7 @@ const onItemUpdated = (updated: ItemResponse): void => {
           :custom-row="customRow"
           row-key="id"
           :scroll="{ x: 1050 }"
+          @change="onTableChange"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'name'">
