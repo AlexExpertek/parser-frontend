@@ -1,4 +1,4 @@
-import type { RunStatus } from '@/shared/api/types';
+import type { RunKind, RunStatus } from '@/shared/api/types';
 
 export type {
   RunCreateRequest,
@@ -29,4 +29,14 @@ export const runTriggerLabel = (trigger: string): string => {
   if (trigger === 'manual') return 'Ручной';
   if (trigger === 'schedule') return 'Расписание';
   return trigger;
+};
+
+const KIND_LABELS: Record<RunKind, string> = {
+  crawl: 'Обход',
+  company_search: 'Компании',
+  full: 'Полный сбор',
+};
+
+export const runKindLabel = (kind: RunKind): string => {
+  return KIND_LABELS[kind] ?? kind;
 };

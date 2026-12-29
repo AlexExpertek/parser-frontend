@@ -82,6 +82,7 @@ watch(
 
 const run = computed(() => liveRun.value ?? runQuery.data.value ?? null);
 const isCompanySearch = computed(() => run.value?.kind === 'company_search');
+const isFullRun = computed(() => run.value?.kind === 'full');
 const isActive = computed(() => run.value?.status === 'running' || run.value?.status === 'queued');
 const canCancel = computed(() => Boolean(isActive.value && run.value && !run.value.cancel_requested));
 const isInitialLoading = computed(() => !run.value && runQuery.isPending.value);
@@ -92,6 +93,7 @@ const pageError = computed(() => getErrorMessage(runQuery.error.value));
 
 const currentSourceLabel = computed(() => {
   if (!currentSource.value) return null;
+  if (currentSource.value === 'company_search') return 'Поиск компаний';
   const match = (sourcesQuery.data.value ?? []).find((source) => source.key === currentSource.value);
   return match?.name ?? currentSource.value;
 });
@@ -175,7 +177,7 @@ const refreshAll = (): void => {
 
     <template v-else-if="run">
       <PageHeader
-        :eyebrow="isCompanySearch ? 'Поиск компаний' : 'Задача парсинга'"
+        :eyebrow="isCompanySearch ? 'Поиск компаний' : isFullRun ? 'Полный сбор' : 'Задача парсинга'"
         :title="`Задача #${run.id}`"
         :subtitle="`Создана ${new Date(run.created_at).toLocaleString('ru-RU')}`"
       >

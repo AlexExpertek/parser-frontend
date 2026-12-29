@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { WarningOutlined } from '@ant-design/icons-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 
-import { StatusBadge, runTriggerLabel } from '@/entities/run';
+import { StatusBadge, runKindLabel, runTriggerLabel } from '@/entities/run';
 import { formatDateTime, formatDuration, formatNumber } from '@/shared/lib/format';
 import type { RunResponse } from '@/shared/api/types';
 import EmptyState from '@/shared/ui/EmptyState.vue';
@@ -73,9 +73,12 @@ const onPageChange = (page: number): void => {
             <template v-else-if="column.key === 'kind'">
               <span
                 class="pf-tasks-table__kind"
-                :class="{ 'pf-tasks-table__kind--company': record.kind === 'company_search' }"
+                :class="{
+                  'pf-tasks-table__kind--company': record.kind === 'company_search',
+                  'pf-tasks-table__kind--full': record.kind === 'full',
+                }"
               >
-                {{ record.kind === 'company_search' ? 'Компании' : 'Обход' }}
+                {{ runKindLabel(record.kind) }}
               </span>
             </template>
             <template v-else-if="column.key === 'status'">
@@ -122,7 +125,7 @@ const onPageChange = (page: number): void => {
         <EmptyState
           v-else
           title="Задач пока нет"
-          description="Нажмите «Запустить парсер», чтобы создать первую задачу обхода сайтов."
+          description="Нажмите «Запустить сбор», чтобы создать первую задачу: обход сайтов и поиск компаний."
         />
       </a-spin>
       <div v-if="total > pageSize" class="pf-tasks-table__footer">
@@ -170,6 +173,12 @@ const onPageChange = (page: number): void => {
   &--company {
     color: var(--pf-purple);
     background: var(--pf-purple-bg);
+    border-color: transparent;
+  }
+
+  &--full {
+    color: var(--pf-green);
+    background: var(--pf-green-bg);
     border-color: transparent;
   }
 }

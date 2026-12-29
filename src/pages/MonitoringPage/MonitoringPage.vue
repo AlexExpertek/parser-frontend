@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/vue-query';
 import { ReloadOutlined, WarningOutlined } from '@ant-design/icons-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 
-import { StatusBadge } from '@/entities/run';
+import { StatusBadge, runKindLabel } from '@/entities/run';
 import { fetchMonitoringOverview, getErrorMessage } from '@/shared/api';
 import type {
   MonitoringActiveTask,
@@ -229,8 +229,14 @@ const refreshAll = (): void => {
               <span class="pf-monitoring__id pf-mono">#{{ record.id }}</span>
             </template>
             <template v-else-if="column.key === 'kind'">
-              <span class="pf-monitoring__kind" :class="{ 'pf-monitoring__kind--company': record.kind === 'company_search' }">
-                {{ record.kind === 'company_search' ? 'Компании' : 'Обход' }}
+              <span
+                class="pf-monitoring__kind"
+                :class="{
+                  'pf-monitoring__kind--company': record.kind === 'company_search',
+                  'pf-monitoring__kind--full': record.kind === 'full',
+                }"
+              >
+                {{ runKindLabel(record.kind) }}
               </span>
             </template>
             <template v-else-if="column.key === 'status'">
@@ -585,6 +591,12 @@ const refreshAll = (): void => {
   &--company {
     color: var(--pf-purple);
     background: var(--pf-purple-bg);
+    border-color: transparent;
+  }
+
+  &--full {
+    color: var(--pf-green);
+    background: var(--pf-green-bg);
     border-color: transparent;
   }
 }

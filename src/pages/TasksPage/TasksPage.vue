@@ -63,9 +63,9 @@ const isError = computed(() => tasksQuery.isError.value);
 const errorMessage = computed(() => getErrorMessage(tasksQuery.error.value));
 
 const launchMutation = useMutation({
-  mutationFn: () => createRun({}),
+  mutationFn: () => createRun({ kind: 'full' }),
   onSuccess: async (run) => {
-    message.success(`Задача #${run.id} создана — парсер запускает обход источников`);
+    message.success(`Задача #${run.id} создана — запущен полный сбор: сайты и компании`);
     await queryClient.invalidateQueries({ queryKey: ['tasks'] });
     await router.push({ name: 'task-detail', params: { id: run.id } });
   },
@@ -334,7 +334,7 @@ const onPageChange = (nextPage: number): void => {
     <PageHeader
       eyebrow="Парсинг"
       title="Задачи"
-      subtitle="История запусков парсера: запускайте обход сайтов и следите за выполнением"
+      subtitle="История запусков: полный сбор по источникам и компаниям, обход сайтов и поиск компаний"
     >
       <template #actions>
         <a-button :loading="loading" @click="tasksQuery.refetch()">
@@ -351,7 +351,7 @@ const onPageChange = (nextPage: number): void => {
         </a-button>
         <a-button type="primary" size="large" :loading="launching" @click="startParsing">
           <template #icon><PlayCircleOutlined /></template>
-          Запустить парсер
+          Запустить сбор
         </a-button>
       </template>
     </PageHeader>

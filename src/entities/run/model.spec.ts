@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isActiveRunStatus, runStatusLabel, runTriggerLabel } from './model';
+import { isActiveRunStatus, runKindLabel, runStatusLabel, runTriggerLabel } from './model';
 
 describe('run entity model', () => {
   it('returns readable status labels', () => {
@@ -23,5 +23,11 @@ describe('run entity model', () => {
     expect(runTriggerLabel('manual')).toBe('Ручной');
     expect(runTriggerLabel('schedule')).toBe('Расписание');
     expect(runTriggerLabel('api')).toBe('api');
+  });
+
+  it('formats kind labels', () => {
+    expect(runKindLabel('crawl')).toBe('Обход');
+    expect(runKindLabel('company_search')).toBe('Компании');
+    expect(runKindLabel('full')).toBe('Полный сбор');
   });
 });

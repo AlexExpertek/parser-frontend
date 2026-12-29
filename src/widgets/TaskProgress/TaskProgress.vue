@@ -23,6 +23,7 @@ const props = defineProps<{
 const isActive = computed(() => props.run.status === 'running' || props.run.status === 'queued');
 const isRunning = computed(() => props.run.status === 'running');
 const isCompanySearch = computed(() => props.run.kind === 'company_search');
+const isFullRun = computed(() => props.run.kind === 'full');
 
 const PROVIDER_LABELS: Record<string, string> = {
   checko: 'Чекко',
@@ -48,13 +49,24 @@ const stageText = computed(() => {
       const providers = companyProvidersLabel.value;
       return providers ? `Идёт поиск компаний: ${providers}` : 'Идёт поиск компаний';
     }
+    if (isFullRun.value) {
+      const source = props.currentSourceLabel;
+      if (source) {
+        return props.currentSourceStatus === 'finished'
+          ? `Завершён этап: ${source}`
+          : `Сейчас выполняется: ${source}`;
+      }
+      return 'Идёт полный сбор: обход источников и поиск компаний';
+    }
     const source = props.currentSourceLabel ?? 'определяется источник';
     return props.currentSourceStatus === 'finished'
       ? `Завершён источник: ${source}`
       : `Сейчас обрабатывается: ${source}`;
   }
   if (props.run.status === 'completed') {
-    return isCompanySearch.value ? 'Поиск компаний завершён' : 'Обход завершён';
+    if (isCompanySearch.value) return 'Поиск компаний завершён';
+    if (isFullRun.value) return 'Полный сбор завершён';
+    return 'Обход завершён';
   }
   if (props.run.status === 'failed') return 'Задача завершилась с ошибкой';
   return 'Задача отменена';
@@ -102,7 +114,7 @@ const statusIcon = computed(() => {
         </div>
         <div>
           <span class="pf-task-progress__label">
-            {{ isCompanySearch ? 'Шагов поиска' : 'Страниц обработано' }}
+            {{ isCompanySearch ? 'Шагов поиска' : isFullRun ? 'Страниц и шагов' : 'Страниц обработано' }}
           </span>
           <strong class="pf-task-progress__value">{{ formatNumber(run.pages_processed) }}</strong>
         </div>

@@ -6,7 +6,7 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 
 export type ExportFormat = 'csv' | 'xlsx';
 
-export type RunKind = 'crawl' | 'company_search';
+export type RunKind = 'crawl' | 'company_search' | 'full';
 
 export type CompanySearchProvider = 'checko' | 'productcenter' | 'proizvoditel_rf' | 'google';
 
