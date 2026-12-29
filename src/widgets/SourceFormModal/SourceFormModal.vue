@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { message as antMessage } from 'ant-design-vue';
+import { DownOutlined, RightOutlined } from '@ant-design/icons-vue';
 
 import { sourceModeLabel } from '@/entities/source';
 import {
@@ -66,6 +67,7 @@ const form = reactive<SourceFormState>({
 });
 
 const saving = ref(false);
+const advancedOpen = ref(false);
 const isEdit = computed(() => Boolean(props.source));
 const title = computed(() => (isEdit.value ? 'Редактировать источник' : 'Добавить источник'));
 const modeOptions = computed(() =>
@@ -73,6 +75,7 @@ const modeOptions = computed(() =>
 );
 
 const resetForm = (source: SourceResponse | null): void => {
+  advancedOpen.value = false;
   if (source) {
     form.name = source.name;
     form.base_url = source.base_url;
@@ -262,107 +265,128 @@ const submit = async (): Promise<void> => {
             <span>Соблюдать robots.txt</span>
           </label>
         </div>
+      </div>
 
-        <label class="pf-source-form__field">
-          <span>Макс. страниц</span>
-          <a-input-number
-            :value="form.max_pages"
-            :min="1"
-            :step="5"
-            :disabled="saving"
-            placeholder="по умолчанию"
-            class="pf-source-form__number"
-            @update:value="setMaxPages"
-          />
-        </label>
+      <div class="pf-source-form__advanced">
+        <button
+          type="button"
+          class="pf-source-form__advanced-toggle"
+          :aria-expanded="advancedOpen"
+          @click="advancedOpen = !advancedOpen"
+        >
+          <span>
+            Дополнительно
+            <small>лимиты, стартовые URL, паттерны, селекторы и авторизация</small>
+          </span>
+          <DownOutlined v-if="advancedOpen" />
+          <RightOutlined v-else />
+        </button>
 
-        <label class="pf-source-form__field">
-          <span>Макс. глубина</span>
-          <a-input-number
-            :value="form.max_depth"
-            :min="0"
-            :step="1"
-            :disabled="saving"
-            placeholder="по умолчанию"
-            class="pf-source-form__number"
-            @update:value="setMaxDepth"
-          />
-        </label>
+        <div
+          v-show="advancedOpen"
+          class="pf-source-form__grid pf-source-form__grid--advanced"
+        >
+          <label class="pf-source-form__field">
+            <span>Макс. страниц</span>
+            <a-input-number
+              :value="form.max_pages"
+              :min="1"
+              :step="5"
+              :disabled="saving"
+              placeholder="по умолчанию"
+              class="pf-source-form__number"
+              @update:value="setMaxPages"
+            />
+          </label>
 
-        <label class="pf-source-form__field">
-          <span>Задержка, сек</span>
-          <a-input-number
-            :value="form.delay_seconds"
-            :min="0"
-            :step="0.1"
-            :disabled="saving"
-            placeholder="по умолчанию"
-            class="pf-source-form__number"
-            @update:value="setDelaySeconds"
-          />
-        </label>
+          <label class="pf-source-form__field">
+            <span>Макс. глубина</span>
+            <a-input-number
+              :value="form.max_depth"
+              :min="0"
+              :step="1"
+              :disabled="saving"
+              placeholder="по умолчанию"
+              class="pf-source-form__number"
+              @update:value="setMaxDepth"
+            />
+          </label>
 
-        <label class="pf-source-form__field pf-source-form__field--full">
-          <span>Стартовые URL</span>
-          <a-textarea
-            v-model:value="form.start_urls_text"
-            :rows="3"
-            :disabled="saving"
-            placeholder="По одному URL на строку. Если пусто — используется базовый URL."
-          />
-        </label>
+          <label class="pf-source-form__field">
+            <span>Задержка, сек</span>
+            <a-input-number
+              :value="form.delay_seconds"
+              :min="0"
+              :step="0.1"
+              :disabled="saving"
+              placeholder="по умолчанию"
+              class="pf-source-form__number"
+              @update:value="setDelaySeconds"
+            />
+          </label>
 
-        <label class="pf-source-form__field">
-          <span>Include-паттерны</span>
-          <a-textarea
-            v-model:value="form.include_patterns_text"
-            :rows="3"
-            :disabled="saving"
-            placeholder="По одному regex на строку"
-          />
-        </label>
+          <label class="pf-source-form__field pf-source-form__field--full">
+            <span>Стартовые URL</span>
+            <a-textarea
+              v-model:value="form.start_urls_text"
+              :rows="3"
+              :disabled="saving"
+              placeholder="По одному URL на строку. Если пусто — используется базовый URL."
+            />
+          </label>
 
-        <label class="pf-source-form__field">
-          <span>Exclude-паттерны</span>
-          <a-textarea
-            v-model:value="form.exclude_patterns_text"
-            :rows="3"
-            :disabled="saving"
-            placeholder="По одному regex на строку"
-          />
-        </label>
+          <label class="pf-source-form__field">
+            <span>Include-паттерны</span>
+            <a-textarea
+              v-model:value="form.include_patterns_text"
+              :rows="3"
+              :disabled="saving"
+              placeholder="По одному regex на строку"
+            />
+          </label>
 
-        <label class="pf-source-form__field pf-source-form__field--full">
-          <span>Шаблоны ссылок на товары</span>
-          <a-textarea
-            v-model:value="form.product_link_patterns_text"
-            :rows="2"
-            :disabled="saving"
-            placeholder="По одному regex на строку — такие ссылки обходятся в приоритете"
-          />
-        </label>
+          <label class="pf-source-form__field">
+            <span>Exclude-паттерны</span>
+            <a-textarea
+              v-model:value="form.exclude_patterns_text"
+              :rows="3"
+              :disabled="saving"
+              placeholder="По одному regex на строку"
+            />
+          </label>
 
-        <label class="pf-source-form__field">
-          <span>Селекторы (JSON)</span>
-          <a-textarea
-            v-model:value="form.selectors_text"
-            :rows="5"
-            :disabled="saving"
-            class="pf-source-form__json"
-            placeholder="{}"
-          />
-        </label>
+          <label class="pf-source-form__field pf-source-form__field--full">
+            <span>Шаблоны ссылок на товары</span>
+            <a-textarea
+              v-model:value="form.product_link_patterns_text"
+              :rows="2"
+              :disabled="saving"
+              placeholder="По одному regex на строку — такие ссылки обходятся в приоритете"
+            />
+          </label>
 
-        <label class="pf-source-form__field">
-          <span>Авторизация (JSON)</span>
-          <a-textarea
-            v-model:value="form.auth_text"
-            :rows="5"
-            :disabled="saving"
-            class="pf-source-form__json"
-            placeholder="{}"
-          />
-        </label>
+          <label class="pf-source-form__field">
+            <span>Селекторы (JSON)</span>
+            <a-textarea
+              v-model:value="form.selectors_text"
+              :rows="5"
+              :disabled="saving"
+              class="pf-source-form__json"
+              placeholder="{}"
+            />
+          </label>
+
+          <label class="pf-source-form__field">
+            <span>Авторизация (JSON)</span>
+            <a-textarea
+              v-model:value="form.auth_text"
+              :rows="5"
+              :disabled="saving"
+              class="pf-source-form__json"
+              placeholder="{}"
+            />
+          </label>
+        </div>
       </div>
     </div>
 
@@ -384,6 +408,46 @@ const submit = async (): Promise<void> => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 16px;
+}
+
+.pf-source-form__advanced {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pf-border);
+}
+
+.pf-source-form__advanced-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--pf-border);
+  border-radius: 10px;
+  background: var(--pf-surface-2);
+  color: var(--pf-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+
+  > span {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  small {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--pf-text-3);
+  }
+}
+
+.pf-source-form__grid--advanced {
+  margin-top: 12px;
 }
 
 .pf-source-form__field {

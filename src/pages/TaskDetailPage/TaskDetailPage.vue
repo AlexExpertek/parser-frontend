@@ -181,7 +181,12 @@ const refreshAll = (): void => {
       >
         <template #actions>
           <StatusBadge :status="run.status" />
-          <a-button :loading="runQuery.isFetching.value" @click="refreshAll">
+          <a-button
+            :loading="runQuery.isFetching.value"
+            aria-label="Обновить"
+            title="Обновить"
+            @click="refreshAll"
+          >
             <template #icon><ReloadOutlined /></template>
           </a-button>
           <a-popconfirm

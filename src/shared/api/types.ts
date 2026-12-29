@@ -358,6 +358,10 @@ export interface MailingImageInfo {
   url: string;
 }
 
+export interface MailingPreviewResponse {
+  html: string;
+}
+
 export interface MailingRecipient {
   id: number;
   bitrix_id: string;

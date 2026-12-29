@@ -80,7 +80,12 @@ const savingAction = ref<MailingAction | null>(null);
 const imageModalOpen = ref(false);
 const imageUrl = ref('');
 const imageUploading = ref(false);
+const imageUploadPercent = ref<number | null>(null);
 const imageInputRef = ref<HTMLInputElement | null>(null);
+const linkPopoverOpen = ref(false);
+const linkUrl = ref('');
+const showSelectedOnly = ref(false);
+const uploadPercent = ref<Record<string, number>>({});
 
 const isEdit = computed(() => Boolean(props.mailing));
 const saving = computed(() => savingAction.value !== null);
@@ -133,13 +138,18 @@ const normalizeLinkUrl = (raw: string): string | null => {
   }
 };
 
-const setLink = (): void => {
+const prepareLink = (): void => {
   const instance = editor.value;
   if (!instance) return;
-  const previousUrl = (instance.getAttributes('link').href as string | undefined) ?? '';
-  const raw = window.prompt('Ссылка', previousUrl || 'https://');
-  if (raw === null) return;
-  if (raw.trim() === '') {
+  linkUrl.value = (instance.getAttributes('link').href as string | undefined) ?? '';
+};
+
+const applyLink = (): void => {
+  const instance = editor.value;
+  if (!instance) return;
+  linkPopoverOpen.value = false;
+  const raw = linkUrl.value.trim();
+  if (!raw) {
     instance.chain().focus().extendMarkRange('link').unsetLink().run();
     return;
   }
@@ -149,6 +159,13 @@ const setLink = (): void => {
     return;
   }
   instance.chain().focus().extendMarkRange('link').setLink({ href }).run();
+};
+
+const removeLink = (): void => {
+  const instance = editor.value;
+  if (!instance) return;
+  instance.chain().focus().extendMarkRange('link').unsetLink().run();
+  linkPopoverOpen.value = false;
 };
 
 const industriesQuery = useQuery({
@@ -236,11 +253,18 @@ const recipientOptions = computed<RecipientOption[]>(() => {
 
 const filteredRecipientOptions = computed<RecipientOption[]>(() => {
   const q = recipientSearch.value.trim().toLowerCase();
-  if (!q) return recipientOptions.value;
-  return recipientOptions.value.filter(
-    (option) =>
-      option.email.toLowerCase().includes(q) || option.subtitle.toLowerCase().includes(q),
-  );
+  return recipientOptions.value.filter((option) => {
+    if (
+      showSelectedOnly.value &&
+      !selectedEmails.value.includes(option.email.toLowerCase())
+    ) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      option.email.toLowerCase().includes(q) || option.subtitle.toLowerCase().includes(q)
+    );
+  });
 });
 
 const hiddenSelectedOptions = computed<RecipientOption[]>(() => {
@@ -310,6 +334,9 @@ watch(
     form.body = mailing?.body ?? '';
     recipientSearch.value = '';
     industryFilter.value = undefined;
+    showSelectedOnly.value = false;
+    linkPopoverOpen.value = false;
+    uploadPercent.value = {};
     selectedEmails.value = mailing
       ? Array.from(new Set(mailing.recipients.map((recipient) => recipient.email.toLowerCase())))
       : [HARDCODED_RECIPIENT_EMAIL];
@@ -367,6 +394,20 @@ const removeFile = (uid: string | number | undefined): void => {
   fileList.value = fileList.value.filter((item) => item.uid !== uid);
 };
 
+const hasAttachmentUpload = (uid: string | number | undefined): boolean =>
+  uploadPercent.value[String(uid ?? '')] !== undefined;
+
+const attachmentUploadPercent = (uid: string | number | undefined): number =>
+  uploadPercent.value[String(uid ?? '')] ?? -2;
+
+const attachmentUploadLabel = (uid: string | number | undefined): string => {
+  const percent = uploadPercent.value[String(uid ?? '')];
+  if (percent === undefined) return '';
+  if (percent < 0) return 'Ошибка загрузки';
+  if (percent >= 100) return 'Загружено';
+  return `Загрузка… ${percent}%`;
+};
+
 const formatAttachmentSize = (size: number): string => {
   if (size >= 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} МБ`;
   if (size >= 1024) return `${Math.max(1, Math.round(size / 1024))} КБ`;
@@ -402,6 +443,7 @@ const normalizeImageUrl = (raw: string): string | null => {
 
 const openImageDialog = (): void => {
   imageUrl.value = '';
+  imageUploadPercent.value = null;
   imageModalOpen.value = true;
 };
 
@@ -443,13 +485,20 @@ const handleImageFileChange = async (event: Event): Promise<void> => {
     return;
   }
   imageUploading.value = true;
+  imageUploadPercent.value = 0;
   try {
     const dataBase64 = await readFileAsBase64(file);
-    const uploaded = await uploadMailingImage({
-      filename: file.name,
-      content_type: file.type || null,
-      data_base64: dataBase64,
-    });
+    const uploaded = await uploadMailingImage(
+      {
+        filename: file.name,
+        content_type: file.type || null,
+        data_base64: dataBase64,
+      },
+      (percent) => {
+        imageUploadPercent.value = percent;
+      },
+    );
+    imageUploadPercent.value = 100;
     insertImage(uploaded.url, file.name.replace(/\.[^.]+$/, ''));
   } catch (error) {
     antMessage.error(getErrorMessage(error));
@@ -524,14 +573,26 @@ const submit = async (action: MailingAction): Promise<void> => {
       }
       const originFile = newFiles.get(uid);
       if (!originFile) continue;
+      uploadPercent.value = { ...uploadPercent.value, [uid]: 0 };
       const dataBase64 = await readFileAsBase64(originFile);
-      const uploaded = await uploadMailingAttachment({
-        filename: originFile.name,
-        content_type: originFile.type || null,
-        data_base64: dataBase64,
-      });
-      uploadedNow.push(uploaded.id);
-      attachmentIds.push(uploaded.id);
+      try {
+        const uploaded = await uploadMailingAttachment(
+          {
+            filename: originFile.name,
+            content_type: originFile.type || null,
+            data_base64: dataBase64,
+          },
+          (percent) => {
+            uploadPercent.value = { ...uploadPercent.value, [uid]: percent };
+          },
+        );
+        uploadPercent.value = { ...uploadPercent.value, [uid]: 100 };
+        uploadedNow.push(uploaded.id);
+        attachmentIds.push(uploaded.id);
+      } catch (error) {
+        uploadPercent.value = { ...uploadPercent.value, [uid]: -1 };
+        throw error;
+      }
     }
     const payload: MailingCreateRequest = {
       title,
@@ -599,6 +660,7 @@ const submit = async (action: MailingAction): Promise<void> => {
               class="pf-mailing-form__editor-btn"
               :class="{ 'is-active': editor.isActive('bold') }"
               title="Жирный"
+              aria-label="Жирный"
               :disabled="saving"
               @click="editor.chain().focus().toggleBold().run()"
             >
@@ -609,6 +671,7 @@ const submit = async (action: MailingAction): Promise<void> => {
               class="pf-mailing-form__editor-btn"
               :class="{ 'is-active': editor.isActive('italic') }"
               title="Курсив"
+              aria-label="Курсив"
               :disabled="saving"
               @click="editor.chain().focus().toggleItalic().run()"
             >
@@ -619,6 +682,7 @@ const submit = async (action: MailingAction): Promise<void> => {
               class="pf-mailing-form__editor-btn"
               :class="{ 'is-active': editor.isActive('underline') }"
               title="Подчёркнутый"
+              aria-label="Подчёркнутый"
               :disabled="saving"
               @click="editor.chain().focus().toggleUnderline().run()"
             >
@@ -630,6 +694,7 @@ const submit = async (action: MailingAction): Promise<void> => {
               class="pf-mailing-form__editor-btn"
               :class="{ 'is-active': editor.isActive('bulletList') }"
               title="Маркированный список"
+              aria-label="Маркированный список"
               :disabled="saving"
               @click="editor.chain().focus().toggleBulletList().run()"
             >
@@ -640,25 +705,57 @@ const submit = async (action: MailingAction): Promise<void> => {
               class="pf-mailing-form__editor-btn"
               :class="{ 'is-active': editor.isActive('orderedList') }"
               title="Нумерованный список"
+              aria-label="Нумерованный список"
               :disabled="saving"
               @click="editor.chain().focus().toggleOrderedList().run()"
             >
               <OrderedListOutlined />
             </button>
-            <button
-              type="button"
-              class="pf-mailing-form__editor-btn"
-              :class="{ 'is-active': editor.isActive('link') }"
-              title="Ссылка"
-              :disabled="saving"
-              @click="setLink"
+            <a-popover
+              v-model:open="linkPopoverOpen"
+              trigger="click"
+              placement="bottomLeft"
+              :overlay-style="{ minWidth: '300px' }"
             >
-              <LinkOutlined />
-            </button>
+              <template #content>
+                <div class="pf-mailing-form__link-popover">
+                  <a-input
+                    v-model:value="linkUrl"
+                    placeholder="https://example.ru/"
+                    :disabled="saving"
+                    @press-enter="applyLink"
+                  />
+                  <div class="pf-mailing-form__link-actions">
+                    <a-button size="small" type="primary" :disabled="saving" @click="applyLink">
+                      Применить
+                    </a-button>
+                    <a-button
+                      size="small"
+                      :disabled="saving || !linkUrl.trim()"
+                      @click="removeLink"
+                    >
+                      Убрать
+                    </a-button>
+                  </div>
+                </div>
+              </template>
+              <button
+                type="button"
+                class="pf-mailing-form__editor-btn"
+                :class="{ 'is-active': editor.isActive('link') }"
+                title="Ссылка"
+                aria-label="Ссылка"
+                :disabled="saving"
+                @click="prepareLink"
+              >
+                <LinkOutlined />
+              </button>
+            </a-popover>
             <button
               type="button"
               class="pf-mailing-form__editor-btn"
               title="Изображение"
+              aria-label="Изображение"
               :disabled="saving"
               @click="openImageDialog"
             >
@@ -669,6 +766,7 @@ const submit = async (action: MailingAction): Promise<void> => {
               type="button"
               class="pf-mailing-form__editor-btn"
               title="Отменить"
+              aria-label="Отменить"
               :disabled="saving || !editor.can().undo()"
               @click="editor.chain().focus().undo().run()"
             >
@@ -678,6 +776,7 @@ const submit = async (action: MailingAction): Promise<void> => {
               type="button"
               class="pf-mailing-form__editor-btn"
               title="Повторить"
+              aria-label="Повторить"
               :disabled="saving || !editor.can().redo()"
               @click="editor.chain().focus().redo().run()"
             >
@@ -721,10 +820,30 @@ const submit = async (action: MailingAction): Promise<void> => {
               <strong :title="fileItem.name">{{ fileItem.name }}</strong>
               <span v-if="fileItem.size">{{ formatAttachmentSize(fileItem.size) }}</span>
             </span>
+            <span
+              v-if="hasAttachmentUpload(fileItem.uid)"
+              class="pf-mailing-form__file-progress"
+            >
+              <a-progress
+                v-if="attachmentUploadPercent(fileItem.uid) >= 0"
+                :percent="attachmentUploadPercent(fileItem.uid)"
+                size="small"
+                :show-info="false"
+              />
+              <small
+                :class="{
+                  'pf-mailing-form__file-progress-error':
+                    attachmentUploadPercent(fileItem.uid) < 0,
+                }"
+              >
+                {{ attachmentUploadLabel(fileItem.uid) }}
+              </small>
+            </span>
             <button
               type="button"
               class="pf-mailing-form__file-remove"
               title="Удалить"
+              aria-label="Удалить"
               :disabled="saving"
               @click.stop="removeFile(fileItem.uid)"
             >
@@ -740,7 +859,7 @@ const submit = async (action: MailingAction): Promise<void> => {
           <a-checkbox
             :checked="allVisibleSelected"
             :indeterminate="someVisibleSelected"
-            :disabled="saving || filteredRecipientOptions.length === 0"
+            :disabled="saving || showSelectedOnly || filteredRecipientOptions.length === 0"
             @update:checked="toggleAllVisible"
           >
             Выбрать всех
@@ -763,6 +882,9 @@ const submit = async (action: MailingAction): Promise<void> => {
             :disabled="saving"
             :options="industryOptions"
           />
+          <a-checkbox v-model:checked="showSelectedOnly" :disabled="saving">
+            Только выбранные
+          </a-checkbox>
         </div>
         <a-alert
           v-if="industriesQuery.isError.value"
@@ -808,7 +930,7 @@ const submit = async (action: MailingAction): Promise<void> => {
               </span>
             </div>
             <div v-if="filteredRecipientOptions.length === 0" class="pf-mailing-form__empty">
-              Контакты не найдены
+              {{ showSelectedOnly ? 'Выбранные получатели не найдены' : 'Контакты не найдены' }}
             </div>
           </div>
         </template>
@@ -883,6 +1005,10 @@ const submit = async (action: MailingAction): Promise<void> => {
         <template #icon><UploadOutlined /></template>
         Загрузить файл
       </a-button>
+      <div v-if="imageUploadPercent !== null" class="pf-mailing-form__image-progress">
+        <a-progress :percent="imageUploadPercent" size="small" :show-info="false" />
+        <small class="pf-mailing-form__hint">Загрузка… {{ imageUploadPercent }}%</small>
+      </div>
       <small class="pf-mailing-form__hint">
         PNG, JPG, GIF или WEBP, до 5 МБ. Ссылка должна быть доступна получателю письма.
       </small>
@@ -1020,6 +1146,41 @@ const submit = async (action: MailingAction): Promise<void> => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.pf-mailing-form__image-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pf-mailing-form__link-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pf-mailing-form__link-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pf-mailing-form__file-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 120px;
+  min-width: 90px;
+  max-width: 220px;
+
+  :deep(.ant-progress) {
+    margin: 0;
+  }
+}
+
+.pf-mailing-form__file-progress-error {
+  color: var(--pf-red);
 }
 
 .pf-mailing-form__image-url {

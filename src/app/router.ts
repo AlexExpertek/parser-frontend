@@ -28,12 +28,6 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Мониторинг', superadminOnly: true },
       },
       {
-        path: 'companies',
-        name: 'companies',
-        component: () => import('@/pages/CompaniesPage/CompaniesPage.vue'),
-        meta: { title: 'Компании' },
-      },
-      {
         path: 'industries',
         name: 'industries',
         component: () => import('@/pages/IndustriesPage/IndustriesPage.vue'),
@@ -56,12 +50,6 @@ const routes: RouteRecordRaw[] = [
         name: 'task-detail',
         component: () => import('@/pages/TaskDetailPage/TaskDetailPage.vue'),
         meta: { title: 'Задача парсинга' },
-      },
-      {
-        path: 'products',
-        name: 'products',
-        component: () => import('@/pages/ProductsPage/ProductsPage.vue'),
-        meta: { title: 'Товары' },
       },
       {
         path: 'sources',

@@ -28,7 +28,6 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { key: 'tasks', label: 'Задачи', to: '/tasks', icon: UnorderedListOutlined },
-  // Страницы /companies и /products скрыты из меню, но маршруты и сами страницы сохранены.
   { key: 'industries', label: 'Сферы', to: '/industries', icon: ApartmentOutlined },
   { key: 'mailings', label: 'Рассылки', to: '/mailings', icon: MailOutlined },
   { key: 'sources', label: 'Источники', to: '/sources', icon: GlobalOutlined },
@@ -73,8 +72,6 @@ const visibleNavItems = computed(() =>
 const activeKey = computed(() => {
   if (route.path.startsWith('/tasks')) return 'tasks';
   if (route.path.startsWith('/monitoring')) return 'monitoring';
-  if (route.path.startsWith('/companies')) return 'companies';
-  if (route.path.startsWith('/products')) return 'products';
   if (route.path.startsWith('/industries')) return 'industries';
   if (route.path.startsWith('/mailings')) return 'mailings';
   if (route.path.startsWith('/sources')) return 'sources';

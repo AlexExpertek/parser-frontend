@@ -9,6 +9,7 @@ import type {
   MailingImageInfo,
   MailingImageUploadRequest,
   MailingListResponse,
+  MailingPreviewResponse,
 } from './types';
 
 export interface MailingsQuery {
@@ -30,8 +31,15 @@ export const fetchBitrixRecipients = async (): Promise<BitrixRecipient[]> => {
 
 export const uploadMailingAttachment = async (
   payload: MailingAttachmentUploadRequest,
+  onProgress?: (percent: number) => void,
 ): Promise<MailingAttachmentInfo> => {
-  const response = await api.post<MailingAttachmentInfo>('/mailings/attachments', payload);
+  const response = await api.post<MailingAttachmentInfo>('/mailings/attachments', payload, {
+    onUploadProgress: (event) => {
+      if (!onProgress) return;
+      const total = event.total ?? 0;
+      onProgress(total > 0 ? Math.min(100, Math.round((event.loaded / total) * 100)) : 0);
+    },
+  });
   return response.data;
 };
 
@@ -41,8 +49,15 @@ export const deleteMailingAttachment = async (attachmentId: number): Promise<voi
 
 export const uploadMailingImage = async (
   payload: MailingImageUploadRequest,
+  onProgress?: (percent: number) => void,
 ): Promise<MailingImageInfo> => {
-  const response = await api.post<MailingImageInfo>('/mailings/images', payload);
+  const response = await api.post<MailingImageInfo>('/mailings/images', payload, {
+    onUploadProgress: (event) => {
+      if (!onProgress) return;
+      const total = event.total ?? 0;
+      onProgress(total > 0 ? Math.min(100, Math.round((event.loaded / total) * 100)) : 0);
+    },
+  });
   return response.data;
 };
 
@@ -53,6 +68,11 @@ export const fetchMailings = async (params: MailingsQuery = {}): Promise<Mailing
 
 export const fetchMailing = async (mailingId: number): Promise<MailingDetailResponse> => {
   const response = await api.get<MailingDetailResponse>(`/mailings/${mailingId}`);
+  return response.data;
+};
+
+export const fetchMailingPreview = async (mailingId: number): Promise<MailingPreviewResponse> => {
+  const response = await api.get<MailingPreviewResponse>(`/mailings/${mailingId}/preview`);
   return response.data;
 };
 

@@ -11,7 +11,7 @@ import {
   TeamOutlined,
 } from '@ant-design/icons-vue';
 
-import { deleteMailing, fetchMailing, getErrorMessage } from '@/shared/api';
+import { deleteMailing, fetchMailing, fetchMailingPreview, getErrorMessage } from '@/shared/api';
 import type { MailingDetailResponse } from '@/shared/api/types';
 import { useAuthStore } from '@/features/auth/authStore';
 import { formatDateTime } from '@/shared/lib/format';
@@ -43,9 +43,41 @@ const query = useQuery({
   enabled: computed(() => mailingId.value !== null),
 });
 
+const previewQuery = useQuery({
+  queryKey: computed(() => ['mailing-preview', mailingId.value]),
+  queryFn: () => fetchMailingPreview(mailingId.value as number),
+  enabled: computed(() => mailingId.value !== null),
+  retry: false,
+});
+
 const mailing = computed(() => query.data.value ?? null);
 const bodyHtml = computed(() => sanitizeEmailHtml(mailing.value?.body));
+const previewDoc = computed(() => {
+  const html = previewQuery.data.value?.html;
+  if (!html) return '';
+  return (
+    '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<style>html,body{margin:0;padding:0;background:#f2f5f6;}</style></head><body>' +
+    html +
+    '</body></html>'
+  );
+});
 const isLoading = computed(() => query.isPending.value && !mailing.value);
+const viewMode = ref<'email' | 'source'>('email');
+const previewFrameRef = ref<HTMLIFrameElement | null>(null);
+
+const resizePreviewFrame = (): void => {
+  const frame = previewFrameRef.value;
+  const doc = frame?.contentDocument;
+  if (!frame || !doc) return;
+  const height = Math.max(
+    260,
+    doc.documentElement.scrollHeight,
+    doc.body?.scrollHeight ?? 0,
+  );
+  frame.style.height = `${height + 2}px`;
+};
 
 const recipientInitial = (name: string, email: string): string => {
   const source = name.trim() || email.trim();
@@ -75,6 +107,7 @@ const openEdit = (): void => {
 const onSaved = async (saved: MailingDetailResponse): Promise<void> => {
   await queryClient.invalidateQueries({ queryKey: ['mailings'] });
   await queryClient.invalidateQueries({ queryKey: ['mailing', saved.id] });
+  await queryClient.invalidateQueries({ queryKey: ['mailing-preview', saved.id] });
 };
 
 const remove = async (): Promise<void> => {
@@ -209,10 +242,36 @@ const remove = async (): Promise<void> => {
         <span v-else class="pf-muted">Получатели не выбраны</span>
       </section>
 
-      <section v-if="bodyHtml" class="pf-mailing-detail__section">
-        <h3>Текст письма</h3>
-        <!-- eslint-disable-next-line vue/no-v-html -->
-        <div class="pf-mailing-detail__body" v-html="bodyHtml" />
+      <section class="pf-mailing-detail__section">
+        <div class="pf-mailing-detail__section-head">
+          <h3>Текст письма</h3>
+          <a-radio-group v-model:value="viewMode" size="small" button-style="solid">
+            <a-radio-button value="email">Как в письме</a-radio-button>
+            <a-radio-button value="source">Исходный HTML</a-radio-button>
+          </a-radio-group>
+        </div>
+        <div v-if="viewMode === 'email'" class="pf-mailing-detail__email-preview">
+          <a-skeleton v-if="previewQuery.isPending.value" active :paragraph="{ rows: 6 }" />
+          <template v-else-if="previewQuery.isError.value">
+            <a-alert
+              type="warning"
+              show-icon
+              :message="getErrorMessage(previewQuery.error.value)"
+            />
+            <!-- eslint-disable-next-line vue/no-v-html -->
+            <div v-if="bodyHtml" class="pf-mailing-detail__body" v-html="bodyHtml" />
+          </template>
+          <iframe
+            v-else
+            ref="previewFrameRef"
+            :srcdoc="previewDoc"
+            class="pf-mailing-detail__email-frame"
+            sandbox="allow-same-origin"
+            title="Предпросмотр письма"
+            @load="resizePreviewFrame"
+          />
+        </div>
+        <pre v-else class="pf-mailing-detail__source-html">{{ mailing.body || '—' }}</pre>
       </section>
 
       <section v-if="mailing.attachments.length > 0" class="pf-mailing-detail__section">
@@ -353,6 +412,35 @@ const remove = async (): Promise<void> => {
 .pf-mailing-detail__section-meta {
   font-size: 11.5px;
   color: var(--pf-text-3);
+}
+
+.pf-mailing-detail__email-preview {
+  overflow: hidden;
+  border: 1px solid var(--pf-border);
+  border-radius: 10px;
+  background: #f2f5f6;
+}
+
+.pf-mailing-detail__email-frame {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  border: 0;
+  background: #f2f5f6;
+}
+
+.pf-mailing-detail__source-html {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--pf-border);
+  background: var(--pf-surface-2);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--pf-text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .pf-mailing-detail__body {
