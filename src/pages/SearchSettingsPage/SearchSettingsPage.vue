@@ -152,7 +152,7 @@ const openView = (item: SearchSettingsResponse): void => {
         <span v-if="activeVersion" class="pf-search-settings__version">
           Активная версия: v{{ activeVersion }}
         </span>
-        <a-button :loading="activeQuery.isFetching.value || historyQuery.isFetching.value" @click="refreshAll">
+        <a-button size="large" :loading="activeQuery.isFetching.value || historyQuery.isFetching.value" @click="refreshAll">
           <template #icon><ReloadOutlined /></template>
           Обновить
         </a-button>

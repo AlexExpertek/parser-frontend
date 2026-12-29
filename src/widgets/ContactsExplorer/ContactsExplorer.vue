@@ -202,11 +202,12 @@ defineExpose({ refresh });
         :options="industryOptions"
       />
       <a-checkbox v-model:checked="emailOnly">Только e-mail</a-checkbox>
-      <a-button :loading="query.isFetching.value" @click="refresh">
+      <a-button size="large" :loading="query.isFetching.value" @click="refresh">
         <template #icon><ReloadOutlined /></template>
         Обновить
       </a-button>
       <a-button
+        size="large"
         :loading="exporting === 'csv'"
         :disabled="exporting !== null || total === 0"
         @click="exportContacts('csv')"
@@ -215,6 +216,7 @@ defineExpose({ refresh });
         CSV
       </a-button>
       <a-button
+        size="large"
         :loading="exporting === 'xlsx'"
         :disabled="exporting !== null || total === 0"
         @click="exportContacts('xlsx')"

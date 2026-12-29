@@ -190,7 +190,7 @@ defineExpose({ refresh });
         <template #prefix><SearchOutlined /></template>
       </a-input>
       <a-checkbox v-model:checked="withWebsite">Только с сайтом</a-checkbox>
-      <a-button :loading="query.isFetching.value" @click="refresh">
+      <a-button size="large" :loading="query.isFetching.value" @click="refresh">
         <template #icon><ReloadOutlined /></template>
         Обновить
       </a-button>

@@ -98,6 +98,8 @@ const isExpanded = computed(
           title="Удалить сферу?"
           ok-text="Удалить"
           cancel-text="Отмена"
+          :ok-button-props="{ size: 'large' }"
+          :cancel-button-props="{ size: 'large' }"
           @confirm="emit('delete', node)"
         >
           <a-tooltip title="Удалить">

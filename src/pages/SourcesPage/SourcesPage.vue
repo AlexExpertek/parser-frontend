@@ -16,11 +16,11 @@ const refreshRef = ref<InstanceType<typeof SourcesTable> | null>(null);
       subtitle="Сайты, которые обходит парсер: добавляйте, редактируйте и отключайте источники"
     >
       <template #actions>
-        <a-button @click="refreshRef?.refresh()">
+        <a-button size="large" @click="refreshRef?.refresh()">
           <template #icon><ReloadOutlined /></template>
           Обновить
         </a-button>
-        <a-button type="primary" @click="refreshRef?.openCreate()">
+        <a-button type="primary" size="large" @click="refreshRef?.openCreate()">
           <template #icon><PlusOutlined /></template>
           Добавить источник
         </a-button>

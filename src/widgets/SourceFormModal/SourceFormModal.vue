@@ -391,8 +391,8 @@ const submit = async (): Promise<void> => {
     </div>
 
     <template #footer>
-      <a-button :disabled="saving" @click="close">Отмена</a-button>
-      <a-button type="primary" :loading="saving" @click="submit">
+      <a-button size="large" :disabled="saving" @click="close">Отмена</a-button>
+      <a-button type="primary" size="large" :loading="saving" @click="submit">
         {{ isEdit ? 'Сохранить' : 'Добавить' }}
       </a-button>
     </template>

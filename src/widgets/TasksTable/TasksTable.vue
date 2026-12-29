@@ -125,7 +125,7 @@ const onPageChange = (page: number): void => {
         <EmptyState
           v-else
           title="Задач пока нет"
-          description="Нажмите «Запустить сбор», чтобы создать первую задачу: обход сайтов и поиск компаний."
+          description="Нажмите «Запустить», чтобы создать первую задачу: обход сайтов и поиск компаний."
         />
       </a-spin>
       <div v-if="total > pageSize" class="pf-tasks-table__footer">

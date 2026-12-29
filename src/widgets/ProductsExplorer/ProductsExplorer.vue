@@ -584,7 +584,7 @@ const onItemUpdated = (updated: ItemResponse): void => {
           <span class="pf-muted">Показано: {{ shownRange }}</span>
           <div class="pf-explorer__footer-right">
             <a-tooltip title="Обновить список">
-              <a-button shape="circle" :loading="itemsQuery.isFetching.value" @click="itemsQuery.refetch()">
+              <a-button size="large" shape="circle" :loading="itemsQuery.isFetching.value" @click="itemsQuery.refetch()">
                 <template #icon><ReloadOutlined /></template>
               </a-button>
             </a-tooltip>

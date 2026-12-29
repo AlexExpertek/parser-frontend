@@ -941,8 +941,9 @@ const submit = async (action: MailingAction): Promise<void> => {
     </div>
 
     <template #footer>
-      <a-button :disabled="saving" @click="close">Отмена</a-button>
+      <a-button size="large" :disabled="saving" @click="close">Отмена</a-button>
       <a-button
+        size="large"
         :loading="savingAction === 'draft'"
         :disabled="saving"
         @click="submit('draft')"
@@ -951,6 +952,7 @@ const submit = async (action: MailingAction): Promise<void> => {
       </a-button>
       <a-button
         type="primary"
+        size="large"
         :loading="savingAction === 'send'"
         :disabled="saving"
         @click="submit('send')"

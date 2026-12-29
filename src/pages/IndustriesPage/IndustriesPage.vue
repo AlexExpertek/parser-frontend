@@ -59,11 +59,11 @@ const selectIndustry = (node: IndustryResponse | null): void => {
       subtitle="Дерево сфер и подкатегорий: выберите сферу, чтобы посмотреть её товары"
     >
       <template #actions>
-        <a-button @click="treeRef?.refresh()">
+        <a-button size="large" @click="treeRef?.refresh()">
           <template #icon><ReloadOutlined /></template>
           Обновить
         </a-button>
-        <a-button type="primary" @click="treeRef?.openCreate()">
+        <a-button type="primary" size="large" @click="treeRef?.openCreate()">
           <template #icon><PlusOutlined /></template>
           Добавить сферу
         </a-button>

@@ -325,11 +325,12 @@ const customRow = (record: MailingResponse) => {
       subtitle="История рассылок: получатели, вложения и результаты отправки"
     >
       <template #actions>
-        <a-button :loading="listQuery.isFetching.value" @click="refresh">
+        <a-button size="large" :loading="listQuery.isFetching.value" @click="refresh">
           <template #icon><ReloadOutlined /></template>
           Обновить
         </a-button>
         <a-button
+          size="large"
           :loading="exporting"
           :disabled="total === 0 || initialLoading || exporting"
           @click="exportMailings"
@@ -337,7 +338,7 @@ const customRow = (record: MailingResponse) => {
           <template #icon><DownloadOutlined /></template>
           Экспорт XLSX
         </a-button>
-        <a-button type="primary" @click="openCreate">
+        <a-button type="primary" size="large" @click="openCreate">
           <template #icon><PlusOutlined /></template>
           Создать рассылку
         </a-button>

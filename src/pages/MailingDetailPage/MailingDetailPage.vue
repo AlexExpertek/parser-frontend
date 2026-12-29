@@ -138,7 +138,7 @@ const remove = async (): Promise<void> => {
     >
       <template #actions>
         <template v-if="mailing && mailing.status === 'draft'">
-          <a-button type="primary" :disabled="deleting" @click="openEdit">
+          <a-button type="primary" size="large" :disabled="deleting" @click="openEdit">
             <template #icon><EditOutlined /></template>
             Редактировать
           </a-button>
@@ -146,9 +146,11 @@ const remove = async (): Promise<void> => {
             title="Удалить черновик рассылки?"
             ok-text="Удалить"
             cancel-text="Отмена"
+            :ok-button-props="{ size: 'large' }"
+            :cancel-button-props="{ size: 'large' }"
             @confirm="remove"
           >
-            <a-button danger :loading="deleting">
+            <a-button size="large" danger :loading="deleting">
               <template #icon><DeleteOutlined /></template>
               Удалить
             </a-button>

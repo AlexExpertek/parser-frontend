@@ -96,7 +96,7 @@ const refreshAll = (): void => {
       subtitle="Состояние парсера, очередь задач, ошибки и объёмы данных"
     >
       <template #actions>
-        <a-button :loading="loading" @click="refreshAll">
+        <a-button size="large" :loading="loading" @click="refreshAll">
           <template #icon><ReloadOutlined /></template>
           Обновить
         </a-button>

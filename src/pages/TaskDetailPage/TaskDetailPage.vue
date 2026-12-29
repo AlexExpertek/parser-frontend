@@ -184,6 +184,7 @@ const refreshAll = (): void => {
         <template #actions>
           <StatusBadge :status="run.status" />
           <a-button
+            size="large"
             :loading="runQuery.isFetching.value"
             aria-label="Обновить"
             title="Обновить"
@@ -199,6 +200,7 @@ const refreshAll = (): void => {
             @confirm="cancelMutation.mutate()"
           >
             <a-button
+              size="large"
               :disabled="!canCancel"
               :loading="cancelMutation.isPending.value"
               danger

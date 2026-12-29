@@ -242,6 +242,8 @@ defineExpose({ refresh, openCreate });
             description="Если у источника уже есть страницы или найденные товары, удаление будет отклонено — тогда просто отключите его."
             ok-text="Удалить"
             cancel-text="Отмена"
+            :ok-button-props="{ size: 'large' }"
+            :cancel-button-props="{ size: 'large' }"
             :disabled="deleting"
             @confirm="removeSelected"
           >

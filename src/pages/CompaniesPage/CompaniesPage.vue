@@ -16,7 +16,7 @@ const explorerRef = ref<InstanceType<typeof CompaniesExplorer> | null>(null);
       subtitle="Производители из Чекко и каталогов: загрузите контакты, создайте источник и обходите сайт парсером"
     >
       <template #actions>
-        <a-button @click="explorerRef?.refresh()">
+        <a-button size="large" @click="explorerRef?.refresh()">
           <template #icon><ReloadOutlined /></template>
           Обновить
         </a-button>

@@ -6,6 +6,10 @@ import type { SearchConfig, WeightedPhrase } from '@/shared/api/types';
 
 const model = defineModel<SearchConfig>({ required: true });
 
+withDefaults(defineProps<{ collapseWeights?: boolean }>(), {
+  collapseWeights: false,
+});
+
 const update = (patch: Partial<SearchConfig>): void => {
   model.value = { ...model.value, ...patch };
 };
@@ -185,7 +189,7 @@ const setBoostWeight = (value: unknown): void => {
         Терминов: {{ model.boost_terms.length }}. Каждый термин учитывается один раз.
       </p>
 
-      <div class="pf-search-editor__weights">
+      <div v-if="!collapseWeights" class="pf-search-editor__weights">
         <label class="pf-search-editor__weight-field">
           <span>Вес связки «материал + продукция»</span>
           <a-input-number
@@ -207,6 +211,35 @@ const setBoostWeight = (value: unknown): void => {
           />
         </label>
       </div>
+    </section>
+
+    <section v-if="collapseWeights" class="pf-card pf-search-editor__advanced">
+      <a-collapse ghost>
+        <a-collapse-panel key="weights" header="Дополнительно">
+          <div class="pf-search-editor__weights">
+            <label class="pf-search-editor__weight-field">
+              <span>Вес связки «материал + продукция»</span>
+              <a-input-number
+                :value="model.material_product_weight"
+                :min="0"
+                :step="0.5"
+                class="pf-search-editor__weight-input"
+                @update:value="setMaterialWeight"
+              />
+            </label>
+            <label class="pf-search-editor__weight-field">
+              <span>Вес одного boost-термина</span>
+              <a-input-number
+                :value="model.boost_weight"
+                :min="0"
+                :step="0.5"
+                class="pf-search-editor__weight-input"
+                @update:value="setBoostWeight"
+              />
+            </label>
+          </div>
+        </a-collapse-panel>
+      </a-collapse>
     </section>
   </div>
 </template>
@@ -323,6 +356,20 @@ const setBoostWeight = (value: unknown): void => {
   border-radius: 10px;
   font-size: 13px;
   line-height: 1.55;
+}
+
+.pf-search-editor__advanced {
+  padding: 6px 20px;
+
+  :deep(.ant-collapse-header) {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    font-weight: 600;
+  }
+
+  :deep(.ant-collapse-content-box) {
+    padding: 8px 0 10px !important;
+  }
 }
 
 .pf-search-editor__weights {
