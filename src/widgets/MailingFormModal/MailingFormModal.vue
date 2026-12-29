@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/vue-query';
 import { message as antMessage, Upload } from 'ant-design-vue';
 import type { UploadFile } from 'ant-design-vue';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
+import TiptapImage from '@tiptap/extension-image';
 import StarterKit from '@tiptap/starter-kit';
 import {
   BoldOutlined,
@@ -12,6 +13,7 @@ import {
   LinkOutlined,
   OrderedListOutlined,
   PaperClipOutlined,
+  PictureOutlined,
   RedoOutlined,
   UnderlineOutlined,
   UndoOutlined,
@@ -27,6 +29,7 @@ import {
   getErrorMessage,
   updateMailing,
   uploadMailingAttachment,
+  uploadMailingImage,
 } from '@/shared/api';
 import type {
   ContactResponse,
@@ -42,6 +45,8 @@ const HARDCODED_SENDER_EMAIL = 'info@tdsm.ru';
 const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
 const MAX_ATTACHMENTS = 10;
 const CONTACTS_PAGE_SIZE = 500;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
 interface RecipientOption {
   email: string;
@@ -72,6 +77,10 @@ const preservedItemIds = ref<number[]>([]);
 const preservedCompanyIds = ref<number[]>([]);
 const fileList = ref<UploadFile[]>([]);
 const savingAction = ref<MailingAction | null>(null);
+const imageModalOpen = ref(false);
+const imageUrl = ref('');
+const imageUploading = ref(false);
+const imageInputRef = ref<HTMLInputElement | null>(null);
 
 const isEdit = computed(() => Boolean(props.mailing));
 const saving = computed(() => savingAction.value !== null);
@@ -79,7 +88,10 @@ const titleText = computed(() => (isEdit.value ? 'Редактировать р�
 
 const editor = useEditor({
   content: '',
-  extensions: [StarterKit.configure({ link: { openOnClick: false } })],
+  extensions: [
+    StarterKit.configure({ link: { openOnClick: false } }),
+    TiptapImage.configure({ inline: false, allowBase64: false }),
+  ],
   editorProps: {
     attributes: {
       class: 'pf-mailing-form__editor-content',
@@ -371,6 +383,79 @@ const readFileAsBase64 = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
+const normalizeImageUrl = (raw: string): string | null => {
+  let value = raw.trim();
+  if (!value) return null;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) {
+    value = `https://${value}`;
+  }
+  try {
+    const parsed = new URL(value);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    return value;
+  } catch {
+    return null;
+  }
+};
+
+const openImageDialog = (): void => {
+  imageUrl.value = '';
+  imageModalOpen.value = true;
+};
+
+const closeImageDialog = (): void => {
+  if (imageUploading.value) return;
+  imageModalOpen.value = false;
+};
+
+const insertImage = (src: string, alt = ''): void => {
+  const instance = editor.value;
+  if (!instance) return;
+  instance.chain().focus().setImage({ src, alt }).run();
+  imageModalOpen.value = false;
+  imageUrl.value = '';
+};
+
+const insertImageByUrl = (): void => {
+  const src = normalizeImageUrl(imageUrl.value);
+  if (!src) {
+    antMessage.warning('Укажите корректную ссылку на изображение');
+    return;
+  }
+  insertImage(src);
+};
+
+const handleImageFileChange = async (event: Event): Promise<void> => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || imageUploading.value) return;
+  const allowed =
+    IMAGE_TYPES.includes(file.type) || /\.(png|jpe?g|gif|webp)$/i.test(file.name);
+  if (!allowed) {
+    antMessage.warning('Поддерживаются изображения PNG, JPG, GIF и WEBP');
+    return;
+  }
+  if (file.size > MAX_IMAGE_SIZE) {
+    antMessage.warning('Размер изображения больше 5 МБ');
+    return;
+  }
+  imageUploading.value = true;
+  try {
+    const dataBase64 = await readFileAsBase64(file);
+    const uploaded = await uploadMailingImage({
+      filename: file.name,
+      content_type: file.type || null,
+      data_base64: dataBase64,
+    });
+    insertImage(uploaded.url, file.name.replace(/\.[^.]+$/, ''));
+  } catch (error) {
+    antMessage.error(getErrorMessage(error));
+  } finally {
+    imageUploading.value = false;
+  }
+};
+
 const close = (): void => {
   if (saving.value) return;
   emit('update:open', false);
@@ -568,6 +653,15 @@ const submit = async (action: MailingAction): Promise<void> => {
             >
               <LinkOutlined />
             </button>
+            <button
+              type="button"
+              class="pf-mailing-form__editor-btn"
+              title="Изображение"
+              :disabled="saving"
+              @click="openImageDialog"
+            >
+              <PictureOutlined />
+            </button>
             <span class="pf-mailing-form__editor-sep" />
             <button
               type="button"
@@ -741,6 +835,57 @@ const submit = async (action: MailingAction): Promise<void> => {
       </a-button>
     </template>
   </a-modal>
+
+  <a-modal
+    :open="imageModalOpen"
+    title="Добавить изображение"
+    :width="520"
+    :footer="null"
+    :mask-closable="!imageUploading"
+    :closable="!imageUploading"
+    @cancel="closeImageDialog"
+  >
+    <div class="pf-mailing-form__image-dialog">
+      <label class="pf-mailing-form__field">
+        <span>Ссылка на изображение</span>
+        <div class="pf-mailing-form__image-url">
+          <a-input
+            v-model:value="imageUrl"
+            placeholder="https://example.ru/image.jpg"
+            :disabled="imageUploading"
+            @press-enter="insertImageByUrl"
+          />
+          <a-button
+            type="primary"
+            :disabled="imageUploading || !imageUrl.trim()"
+            @click="insertImageByUrl"
+          >
+            Вставить
+          </a-button>
+        </div>
+      </label>
+      <div class="pf-mailing-form__image-divider"><span>или</span></div>
+      <input
+        ref="imageInputRef"
+        type="file"
+        class="pf-mailing-form__image-input"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        @change="handleImageFileChange"
+      />
+      <a-button
+        block
+        :loading="imageUploading"
+        :disabled="imageUploading"
+        @click="imageInputRef?.click()"
+      >
+        <template #icon><UploadOutlined /></template>
+        Загрузить файл
+      </a-button>
+      <small class="pf-mailing-form__hint">
+        PNG, JPG, GIF или WEBP, до 5 МБ. Ссылка должна быть доступна получателю письма.
+      </small>
+    </div>
+  </a-modal>
 </template>
 
 <style scoped lang="scss">
@@ -858,7 +1003,51 @@ const submit = async (action: MailingAction): Promise<void> => {
       color: var(--pf-primary);
       text-decoration: underline;
     }
+
+    img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 8px 0;
+      border-radius: 8px;
+    }
   }
+}
+
+.pf-mailing-form__image-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pf-mailing-form__image-url {
+  display: flex;
+  gap: 8px;
+
+  :deep(.ant-input) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.pf-mailing-form__image-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--pf-text-3);
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--pf-border);
+  }
+}
+
+.pf-mailing-form__image-input {
+  display: none;
 }
 
 .pf-mailing-form__upload {
@@ -1106,7 +1295,7 @@ const submit = async (action: MailingAction): Promise<void> => {
 }
 
 .pf-mailing-form__industry {
-  width: 240px;
+  width: 100%;
   max-width: 100%;
 }
 

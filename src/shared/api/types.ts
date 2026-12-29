@@ -337,6 +337,17 @@ export interface MailingAttachmentUploadRequest {
   data_base64: string;
 }
 
+export interface MailingImageUploadRequest {
+  filename: string;
+  content_type?: string | null;
+  data_base64: string;
+}
+
+export interface MailingImageInfo {
+  id: number;
+  url: string;
+}
+
 export interface MailingRecipient {
   id: number;
   bitrix_id: string;

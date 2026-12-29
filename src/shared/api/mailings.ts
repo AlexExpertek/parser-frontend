@@ -6,6 +6,8 @@ import type {
   MailingContentFilter,
   MailingCreateRequest,
   MailingDetailResponse,
+  MailingImageInfo,
+  MailingImageUploadRequest,
   MailingListResponse,
 } from './types';
 
@@ -35,6 +37,13 @@ export const uploadMailingAttachment = async (
 
 export const deleteMailingAttachment = async (attachmentId: number): Promise<void> => {
   await api.delete(`/mailings/attachments/${attachmentId}`);
+};
+
+export const uploadMailingImage = async (
+  payload: MailingImageUploadRequest,
+): Promise<MailingImageInfo> => {
+  const response = await api.post<MailingImageInfo>('/mailings/images', payload);
+  return response.data;
 };
 
 export const fetchMailings = async (params: MailingsQuery = {}): Promise<MailingListResponse> => {
