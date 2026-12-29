@@ -41,6 +41,10 @@ const query = useQuery({
   queryKey: computed(() => ['mailing', mailingId.value]),
   queryFn: () => fetchMailing(mailingId.value as number),
   enabled: computed(() => mailingId.value !== null),
+  refetchInterval: (q) => {
+    const data = q.state.data as MailingDetailResponse | undefined;
+    return data && (data.status === 'queued' || data.status === 'running') ? 2000 : false;
+  },
 });
 
 const previewQuery = useQuery({
@@ -86,7 +90,7 @@ const recipientInitial = (name: string, email: string): string => {
 const recipientTagColor = (status: string): string => {
   if (status === 'sent') return 'green';
   if (status === 'failed') return 'red';
-  if (status === 'pending') return 'blue';
+  if (status === 'pending' || status === 'sending') return 'blue';
   return 'default';
 };
 const notFound = computed(() => {

@@ -237,6 +237,13 @@ const listQuery = useQuery({
       offset: (page.value - 1) * PAGE_SIZE,
     }),
   placeholderData: keepPreviousData,
+  refetchInterval: (query) => {
+    const data = query.state.data as { items?: MailingResponse[] } | undefined;
+    const hasActive = data?.items?.some(
+      (item) => item.status === 'queued' || item.status === 'running',
+    );
+    return hasActive ? 2000 : false;
+  },
 });
 
 const mailings = computed<MailingResponse[]>(() => listQuery.data.value?.items ?? []);

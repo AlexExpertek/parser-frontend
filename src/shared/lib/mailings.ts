@@ -51,6 +51,8 @@ export const recipientStatusLabel = (status: string): string => {
       return 'Отправлено';
     case 'pending':
       return 'Ожидает';
+    case 'sending':
+      return 'Отправляется';
     case 'failed':
       return 'Ошибка';
     case 'skipped':

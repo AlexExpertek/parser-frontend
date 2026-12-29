@@ -608,7 +608,9 @@ const submit = async (action: MailingAction): Promise<void> => {
     const saved = props.mailing
       ? await updateMailing(props.mailing.id, payload)
       : await createMailing(payload);
-    antMessage.success(action === 'draft' ? 'Черновик сохранён' : 'Рассылка отправлена');
+    antMessage.success(
+      action === 'draft' ? 'Черновик сохранён' : 'Рассылка поставлена в очередь',
+    );
     emit('saved', saved);
     emit('update:open', false);
   } catch (error) {

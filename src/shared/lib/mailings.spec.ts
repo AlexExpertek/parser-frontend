@@ -32,6 +32,7 @@ describe('mailings lib', () => {
   it('maps recipient statuses', () => {
     expect(recipientStatusLabel('sent')).toBe('Отправлено');
     expect(recipientStatusLabel('pending')).toBe('Ожидает');
+    expect(recipientStatusLabel('sending')).toBe('Отправляется');
     expect(recipientStatusLabel('failed')).toBe('Ошибка');
   });
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { message } from 'ant-design-vue';
@@ -65,22 +65,19 @@ const settingsQuery = useQuery({
   queryFn: fetchSearchSettings,
 });
 
-watch(
-  [overrideOpen, () => settingsQuery.data.value],
-  ([open, data]) => {
-    if (open && data && !overrideReady.value) {
-      overrideConfig.value = normalizeSearchConfig(data.config);
-      overrideReady.value = true;
-    }
-  },
-  { immediate: true },
-);
+const loadOverrideSettings = async (): Promise<void> => {
+  const result = await settingsQuery.refetch();
+  if (result.data && overrideOpen.value) {
+    overrideConfig.value = normalizeSearchConfig(result.data.config);
+    overrideReady.value = true;
+  }
+};
 
 const openOverrideModal = (): void => {
   overrideReady.value = false;
   overrideConfig.value = emptySearchConfig();
   overrideOpen.value = true;
-  void settingsQuery.refetch();
+  void loadOverrideSettings();
 };
 
 const overrideMutation = useMutation({
@@ -170,14 +167,17 @@ const onPageChange = (nextPage: number): void => {
       <div class="pf-run-override">
         <div class="pf-run-override__scroll">
           <ContentSkeleton
-            v-if="settingsQuery.isPending.value && !overrideReady"
+            v-if="settingsQuery.isFetching.value && !overrideReady"
             variant="task"
           />
           <ErrorState
-            v-else-if="settingsQuery.isError.value && !overrideReady"
+            v-else-if="
+              (settingsQuery.isError.value || settingsQuery.isRefetchError.value) &&
+              !overrideReady
+            "
             title="Не удалось загрузить глобальный словарь"
             :description="getErrorMessage(settingsQuery.error.value)"
-            @retry="settingsQuery.refetch()"
+            @retry="loadOverrideSettings"
           />
           <template v-else-if="overrideReady">
             <SearchSettingsEditor v-model="overrideConfig" collapse-weights />
