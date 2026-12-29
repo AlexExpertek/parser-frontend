@@ -64,7 +64,6 @@ const previewDoc = computed(() => {
   );
 });
 const isLoading = computed(() => query.isPending.value && !mailing.value);
-const viewMode = ref<'email' | 'source'>('email');
 const previewFrameRef = ref<HTMLIFrameElement | null>(null);
 
 const resizePreviewFrame = (): void => {
@@ -243,14 +242,8 @@ const remove = async (): Promise<void> => {
       </section>
 
       <section class="pf-mailing-detail__section">
-        <div class="pf-mailing-detail__section-head">
-          <h3>Текст письма</h3>
-          <a-radio-group v-model:value="viewMode" size="small" button-style="solid">
-            <a-radio-button value="email">Как в письме</a-radio-button>
-            <a-radio-button value="source">Исходный HTML</a-radio-button>
-          </a-radio-group>
-        </div>
-        <div v-if="viewMode === 'email'" class="pf-mailing-detail__email-preview">
+        <h3>Текст письма</h3>
+        <div class="pf-mailing-detail__email-preview">
           <a-skeleton v-if="previewQuery.isPending.value" active :paragraph="{ rows: 6 }" />
           <template v-else-if="previewQuery.isError.value">
             <a-alert
@@ -271,7 +264,6 @@ const remove = async (): Promise<void> => {
             @load="resizePreviewFrame"
           />
         </div>
-        <pre v-else class="pf-mailing-detail__source-html">{{ mailing.body || '—' }}</pre>
       </section>
 
       <section v-if="mailing.attachments.length > 0" class="pf-mailing-detail__section">
@@ -427,20 +419,6 @@ const remove = async (): Promise<void> => {
   min-height: 260px;
   border: 0;
   background: #f2f5f6;
-}
-
-.pf-mailing-detail__source-html {
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--pf-border);
-  background: var(--pf-surface-2);
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--pf-text-2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .pf-mailing-detail__body {
