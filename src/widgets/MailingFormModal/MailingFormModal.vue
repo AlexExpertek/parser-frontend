@@ -57,6 +57,7 @@ interface RecipientOption {
 const props = defineProps<{
   open: boolean;
   mailing: MailingDetailResponse | null;
+  runId?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -88,8 +89,12 @@ const showSelectedOnly = ref(false);
 const uploadPercent = ref<Record<string, number>>({});
 
 const isEdit = computed(() => Boolean(props.mailing));
+const isTaskMailing = computed(() => props.runId !== null && props.runId !== undefined);
 const saving = computed(() => savingAction.value !== null);
-const titleText = computed(() => (isEdit.value ? 'Редактировать рассылку' : 'Новая рассылка'));
+const titleText = computed(() => {
+  if (isEdit.value) return 'Редактировать рассылку';
+  return isTaskMailing.value ? 'Рассылка по задаче' : 'Новая рассылка';
+});
 
 const editor = useEditor({
   content: '',
@@ -191,6 +196,7 @@ const fetchAllContacts = async (industryId?: number): Promise<ContactResponse[]>
       limit: CONTACTS_PAGE_SIZE,
       offset,
       industry_id: industryId,
+      run_id: props.runId ?? undefined,
     });
     items.push(...response.items);
     offset += response.items.length;
@@ -200,7 +206,11 @@ const fetchAllContacts = async (industryId?: number): Promise<ContactResponse[]>
 };
 
 const contactsQuery = useQuery({
-  queryKey: computed(() => ['mailing-recipient-contacts', industryFilter.value ?? null]),
+  queryKey: computed(() => [
+    'mailing-recipient-contacts',
+    props.runId ?? null,
+    industryFilter.value ?? null,
+  ]),
   queryFn: () => fetchAllContacts(industryFilter.value || undefined),
   enabled: computed(() => props.open),
   staleTime: 30 * 1000,
@@ -310,18 +320,13 @@ const allVisibleSelected = computed(
     filteredRecipientOptions.value.length > 0 &&
     filteredRecipientOptions.value.every((option) => isEmailSelected(option.email)),
 );
-const someVisibleSelected = computed(
-  () =>
-    filteredRecipientOptions.value.some((option) => isEmailSelected(option.email)) &&
-    !allVisibleSelected.value,
-);
 
-const toggleAllVisible = (checked: boolean): void => {
+const toggleAllVisible = (): void => {
   const keys = filteredRecipientOptions.value.map((option) => option.email.toLowerCase());
-  if (checked) {
-    selectedEmails.value = Array.from(new Set([...selectedEmails.value, ...keys]));
-  } else {
+  if (allVisibleSelected.value) {
     selectedEmails.value = selectedEmails.value.filter((email) => !keys.includes(email));
+  } else {
+    selectedEmails.value = Array.from(new Set([...selectedEmails.value, ...keys]));
   }
 };
 
@@ -860,8 +865,12 @@ const submit = async (action: MailingAction): Promise<void> => {
           <span>Получатели</span>
           <a-checkbox
             :checked="allVisibleSelected"
-            :indeterminate="someVisibleSelected"
-            :disabled="saving || showSelectedOnly || filteredRecipientOptions.length === 0"
+            :disabled="
+              saving ||
+              recipientsLoading ||
+              showSelectedOnly ||
+              filteredRecipientOptions.length === 0
+            "
             @update:checked="toggleAllVisible"
           >
             Выбрать всех
@@ -932,7 +941,13 @@ const submit = async (action: MailingAction): Promise<void> => {
               </span>
             </div>
             <div v-if="filteredRecipientOptions.length === 0" class="pf-mailing-form__empty">
-              {{ showSelectedOnly ? 'Выбранные получатели не найдены' : 'Контакты не найдены' }}
+              {{
+                showSelectedOnly
+                  ? 'Выбранные получатели не найдены'
+                  : isTaskMailing
+                    ? 'В этой задаче нет контактов с e-mail'
+                    : 'Контакты не найдены'
+              }}
             </div>
           </div>
         </template>

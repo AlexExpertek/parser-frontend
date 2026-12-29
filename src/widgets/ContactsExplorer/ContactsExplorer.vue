@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { useQuery } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { message } from 'ant-design-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 import {
@@ -29,6 +29,7 @@ import { flattenIndustryOptions } from '@/shared/lib/industries';
 import EmptyState from '@/shared/ui/EmptyState.vue';
 import ErrorState from '@/shared/ui/ErrorState.vue';
 import TableSkeleton from '@/shared/ui/TableSkeleton.vue';
+import MailingFormModal from '@/widgets/MailingFormModal/MailingFormModal.vue';
 
 const PAGE_SIZE = 20;
 
@@ -36,6 +37,8 @@ const props = defineProps<{
   runId: number;
 }>();
 
+const queryClient = useQueryClient();
+const mailingOpen = ref(false);
 const page = ref(1);
 const searchInput = ref('');
 const appliedSearch = ref('');
@@ -165,6 +168,10 @@ const exportContacts = async (format: ExportFormat): Promise<void> => {
   }
 };
 
+const onMailingSaved = async (): Promise<void> => {
+  await queryClient.invalidateQueries({ queryKey: ['mailings'] });
+};
+
 defineExpose({ refresh });
 </script>
 
@@ -223,6 +230,15 @@ defineExpose({ refresh });
       >
         <template #icon><DownloadOutlined /></template>
         XLSX
+      </a-button>
+      <a-button
+        type="primary"
+        size="large"
+        :disabled="contactsTotal === 0"
+        @click="mailingOpen = true"
+      >
+        <template #icon><MailOutlined /></template>
+        Создать рассылку
       </a-button>
     </div>
 
@@ -328,6 +344,13 @@ defineExpose({ refresh });
         />
       </div>
     </div>
+
+    <MailingFormModal
+      v-model:open="mailingOpen"
+      :mailing="null"
+      :run-id="props.runId"
+      @saved="onMailingSaved"
+    />
   </div>
 </template>
 
