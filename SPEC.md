@@ -4,6 +4,8 @@
 **Репозиторий:** `parser-frontend` (ветка `feature/frontend-mvp`)  
 **Статус:** SPA-админка реализована, интегрирована с реальным backend (`parser-backend`: FastAPI + PostgreSQL + Redis/ARQ + WebSocket). Моковые данные из фронтенда удалены. Реализованы контакты в карточке задачи (фильтры, сферы, экспорт), рассылки через Битрикс24 (получатели — найденные контакты и/или `klavrenuk@yandex.ru`, редактор текста письма TipTap с вставкой изображений, вложения drag&drop), роли `admin`/`superadmin`, refresh-авторизация и страница мониторинга для суперадмина.
 
+**Роли:** `admin` — пользователь системы (рабочий доступ: задачи, контакты, рассылки); `superadmin` — разработчик-администратор (дополнительно доступны логи задач и страница «Мониторинг»).
+
 > Backend — источник истины по API, схемам и поведению (`../parser-backend/SPEC.md`).
 > Изменения backend — только по отдельной договорённости.
 
@@ -250,7 +252,7 @@ CORS backend разрешает `http://localhost:5173` с credentials; Vite dev
 
 ### Авторизация
 
-- `POST /auth/login` `{username, password, remember?}` → `{access_token, token_type}`; при `remember=true` backend ставит HttpOnly refresh-cookie `pf_refresh_token` (30 дней), при `false` — удаляет. `GET /auth/me` возвращает `{id, username, role}`; `User.role` — `admin` / `superadmin`, в `authStore` есть `isSuperadmin`.
+- `POST /auth/login` `{username, password, remember?}` → `{access_token, token_type}`; при `remember=true` backend ставит HttpOnly refresh-cookie `pf_refresh_token` (30 дней), при `false` — удаляет. `GET /auth/me` возвращает `{id, username, role}`; `User.role` — `admin` (пользователь) / `superadmin` (разработчик-администратор), в `authStore` есть `isSuperadmin`.
 - Access-token хранится в `sessionStorage` (`pf_token`) + Pinia; request interceptor добавляет `Authorization: Bearer`. Пароль в `localStorage` не хранится; в `localStorage` пишется только флаг `pf_remember_session=1` при `remember=true`, старый ключ `pf_remembered_login` удаляется в `main.ts` при запуске.
 - Router guard: защищённые маршруты при отсутствии access-token пытаются восстановить сессию (`auth.restoreSession()`): если есть флаг `pf_remember_session`, вызывается `POST /auth/refresh` (с refresh-cookie), сохраняется новый access-token и загружается `/auth/me`; иначе — редирект на `/login?redirect=...`. На `/login` при отсутствии токена также пробуется восстановление; при успехе — редирект на `/tasks`. Для маршрута с `meta.superadminOnly` (`/monitoring`) после `ensureUser` проверяется `auth.isSuperadmin`, иначе редирект на `/tasks`.
 - Response interceptor: ошибки → `ApiError(status, detail, payload)`. При 401 вне `/auth/login`, `/auth/refresh`, `/auth/logout` выполняется один refresh (`POST /auth/refresh`, single-flight promise для параллельных запросов), новый access-token пишется в `sessionStorage`, исходный запрос повторяется один раз (`_retry`); при неудаче токен удаляется и шлётся `window` событие `pf:unauthorized` → logout + редирект на `/login`. При 401 на самом `/auth/refresh` событие не шлётся — ошибку обрабатывает вызывающий код (`restoreSession` очищает флаг и токен).

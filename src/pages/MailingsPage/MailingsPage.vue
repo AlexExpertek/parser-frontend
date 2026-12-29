@@ -141,7 +141,6 @@ const onDateChange = (): void => {
 };
 
 const COLUMN_SORT_FIELDS: Record<string, string> = {
-  id: 'id',
   title: 'title',
   status: 'status',
   recipients: 'recipients_count',
@@ -238,7 +237,6 @@ const columns = computed<TableColumnsType<MailingResponse>>(() => {
     sortOrder: sortOrderFor(columnKey),
   });
   return [
-    { title: 'ID', key: 'id', width: 80, ...sortable('id') },
     { title: 'Рассылка', key: 'title', width: 300, ...sortable('title') },
     { title: 'Статус', key: 'status', width: 150, ...sortable('status') },
     { title: 'Получатели', key: 'recipients', width: 140, ...sortable('recipients') },
@@ -365,14 +363,11 @@ const customRow = (record: MailingResponse) => {
           :pagination="false"
           :custom-row="customRow"
           row-key="id"
-          :scroll="{ x: 980 }"
+          :scroll="{ x: 900 }"
           @change="onTableChange"
         >
           <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'id'">
-              <span class="pf-mono pf-mailings__id">#{{ record.id }}</span>
-            </template>
-            <template v-else-if="column.key === 'title'">
+            <template v-if="column.key === 'title'">
               <div class="pf-mailings__title">
                 <span class="pf-mailings__icon"><MailOutlined /></span>
                 <div>
@@ -484,11 +479,6 @@ const customRow = (record: MailingResponse) => {
 .pf-mailings :deep(.ant-spin-nested-loading),
 .pf-mailings :deep(.ant-spin-container) {
   min-height: 120px;
-}
-
-.pf-mailings__id {
-  font-size: 12px;
-  color: var(--pf-text-3);
 }
 
 .pf-mailings__title {

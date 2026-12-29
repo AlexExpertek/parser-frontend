@@ -130,13 +130,13 @@ const hasError = computed(() => query.isError.value);
 const pageError = computed(() => getErrorMessage(query.error.value));
 
 const columns: TableColumnsType<ContactResponse> = [
-  { title: 'E-mail', key: 'email', width: 220 },
-  { title: 'Телефон', key: 'phone', width: 170 },
+  { title: 'E-mail', key: 'email', width: 230 },
+  { title: 'Телефон', key: 'phone', width: 160 },
   { title: 'Компания', key: 'company', width: 200 },
-  { title: 'Источник', key: 'source_type', width: 130 },
-  { title: 'Сферы', key: 'industries', width: 200 },
+  { title: 'Источник', key: 'source_type', width: 120 },
+  { title: 'Сферы', key: 'industries', width: 240 },
   { title: 'Где найден', key: 'context', width: 300 },
-  { title: 'Дата', key: 'created_at', width: 145 },
+  { title: 'Дата', key: 'created_at', width: 180 },
 ];
 
 const onPageChange = (next: number): void => {
@@ -260,12 +260,19 @@ defineExpose({ refresh });
           :data-source="contacts"
           :pagination="false"
           row-key="id"
-          :scroll="{ x: 1400 }"
+          table-layout="fixed"
+          :scroll="{ x: 1430 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'email'">
-              <a v-if="record.email" class="pf-contacts__email" :href="`mailto:${record.email}`">
-                <MailOutlined /> {{ record.email }}
+              <a
+                v-if="record.email"
+                class="pf-contacts__email"
+                :href="`mailto:${record.email}`"
+                :title="record.email"
+              >
+                <MailOutlined />
+                <span>{{ record.email }}</span>
               </a>
               <span v-else class="pf-muted">—</span>
             </template>
@@ -307,7 +314,7 @@ defineExpose({ refresh });
               </div>
             </template>
             <template v-else-if="column.key === 'created_at'">
-              <span>{{ formatDateTime(record.created_at) }}</span>
+              <span class="pf-contacts__date">{{ formatDateTime(record.created_at) }}</span>
             </template>
           </template>
         </a-table>
@@ -379,26 +386,62 @@ defineExpose({ refresh });
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+
+  :deep(.ant-tag) {
+    max-width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 2px 8px;
+    line-height: 1.35;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .pf-contacts__card {
   padding: 14px;
 }
 
+.pf-contacts :deep(.ant-table-thead > tr > th) {
+  white-space: nowrap;
+}
+
+.pf-contacts :deep(.ant-table-tbody > tr > td) {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .pf-contacts__email {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   font-family: var(--pf-font-mono, monospace);
   font-size: 12.5px;
   color: var(--pf-primary);
-  word-break: break-all;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :deep(.anticon) {
+    flex: 0 0 auto;
+  }
 }
 
 .pf-contacts__phone {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+}
+
+.pf-contacts__date {
   white-space: nowrap;
 }
 
