@@ -470,7 +470,7 @@ const submit = async (action: MailingAction): Promise<void> => {
   }
   const subject = form.subject.trim();
   if (!subject) {
-    antMessage.warning('Укажите тему рассылки');
+    antMessage.warning('Укажите заголовок');
     return;
   }
   if (action === 'send' && selectedEmails.value.length === 0) {
@@ -580,7 +580,7 @@ const submit = async (action: MailingAction): Promise<void> => {
       </label>
 
       <label class="pf-mailing-form__field">
-        <span>Тема письма <b>*</b></span>
+        <span>Заголовок <b>*</b></span>
         <a-input
           v-model:value="form.subject"
           placeholder="например: Алюминиевая лента от производителя"

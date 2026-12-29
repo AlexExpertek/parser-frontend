@@ -139,7 +139,7 @@ const remove = async (): Promise<void> => {
     <div v-else-if="mailing" class="pf-card pf-mailing-detail">
       <div class="pf-mailing-detail__head">
         <div class="pf-mailing-detail__subject">
-          <span class="pf-mailing-detail__eyebrow">Тема письма</span>
+          <span class="pf-mailing-detail__eyebrow">Заголовок</span>
           <strong>{{ mailing.subject }}</strong>
         </div>
         <a-tag :color="mailingStatusColor(mailing.status)">
