@@ -32,7 +32,6 @@ const emit = defineEmits<{
 }>();
 
 interface SourceFormState {
-  key: string;
   name: string;
   base_url: string;
   start_urls_text: string;
@@ -50,7 +49,6 @@ interface SourceFormState {
 }
 
 const form = reactive<SourceFormState>({
-  key: '',
   name: '',
   base_url: '',
   start_urls_text: '',
@@ -76,7 +74,6 @@ const modeOptions = computed(() =>
 
 const resetForm = (source: SourceResponse | null): void => {
   if (source) {
-    form.key = source.key;
     form.name = source.name;
     form.base_url = source.base_url;
     form.start_urls_text = formatSourceLines(source.start_urls);
@@ -95,7 +92,6 @@ const resetForm = (source: SourceResponse | null): void => {
     form.enabled = source.enabled;
     return;
   }
-  form.key = '';
   form.name = '';
   form.base_url = '';
   form.start_urls_text = '';
@@ -145,11 +141,6 @@ const setMode = (value: unknown): void => {
 };
 
 const validate = (): string | null => {
-  const key = form.key.trim().toLowerCase();
-  if (!key) return 'Укажите ключ источника';
-  if (!/^[a-z0-9][a-z0-9_-]{0,99}$/.test(key)) {
-    return 'Ключ: латинские буквы в нижнем регистре, цифры, дефис или подчёркивание';
-  }
   if (!form.name.trim()) return 'Укажите название источника';
   const baseUrl = form.base_url.trim();
   if (!/^https?:\/\//.test(baseUrl)) {
@@ -179,7 +170,6 @@ const collectPayload = (): SourceCreateRequest | null => {
     return null;
   }
   return {
-    key: form.key.trim().toLowerCase(),
     name: form.name.trim(),
     base_url: form.base_url.trim(),
     start_urls: parseSourceLines(form.start_urls_text),
@@ -234,17 +224,7 @@ const submit = async (): Promise<void> => {
   >
     <div class="pf-source-form">
       <div class="pf-source-form__grid">
-        <label class="pf-source-form__field">
-          <span>Ключ <b>*</b></span>
-          <a-input
-            v-model:value="form.key"
-            placeholder="например: kumz"
-            :disabled="saving"
-          />
-          <small>Латиница в нижнем регистре, цифры, дефис или подчёркивание.</small>
-        </label>
-
-        <label class="pf-source-form__field">
+        <label class="pf-source-form__field pf-source-form__field--full">
           <span>Название <b>*</b></span>
           <a-input
             v-model:value="form.name"

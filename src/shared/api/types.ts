@@ -118,7 +118,7 @@ export interface ItemResponse {
 export type SourceMode = 'auto' | 'http' | 'browser';
 
 export interface SourcePayload {
-  key: string;
+  key?: string;
   name: string;
   base_url: string;
   start_urls: string[];

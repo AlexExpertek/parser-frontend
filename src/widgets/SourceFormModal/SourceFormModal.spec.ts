@@ -103,16 +103,15 @@ describe('SourceFormModal', () => {
     apiMocks.createSource.mockResolvedValue({
       ...existingSource,
       id: 99,
-      key: 'new_site',
+      key: 'new',
       name: 'Новый сайт',
     });
     const wrapper = mountModal();
 
     await buttonByText(wrapper, 'Добавить').trigger('click');
     expect(apiMocks.createSource).not.toHaveBeenCalled();
-    expect(message.warning).toHaveBeenCalledWith('Укажите ключ источника');
+    expect(message.warning).toHaveBeenCalledWith('Укажите название источника');
 
-    await inputByPlaceholder(wrapper, 'например: kumz').setValue(' New_Site ');
     await inputByPlaceholder(wrapper, 'например: КУМЗ').setValue('Новый сайт');
     await inputByPlaceholder(wrapper, 'https://example.ru/').setValue('https://new.example/');
 
@@ -142,7 +141,6 @@ describe('SourceFormModal', () => {
     await flushPromises();
 
     expect(apiMocks.createSource).toHaveBeenCalledWith({
-      key: 'new_site',
       name: 'Новый сайт',
       base_url: 'https://new.example/',
       start_urls: ['https://new.example/catalog/'],
@@ -171,9 +169,6 @@ describe('SourceFormModal', () => {
     const wrapper = mountModal(existingSource);
 
     expect(
-      (inputByPlaceholder(wrapper, 'например: kumz').element as HTMLInputElement).value,
-    ).toBe('kumz');
-    expect(
       (inputByPlaceholder(wrapper, 'например: КУМЗ').element as HTMLInputElement).value,
     ).toBe('КУМЗ');
 
@@ -183,7 +178,6 @@ describe('SourceFormModal', () => {
     await flushPromises();
 
     expect(apiMocks.updateSource).toHaveBeenCalledWith(7, {
-      key: 'kumz',
       name: 'КУМЗ обновлён',
       base_url: 'https://www.kumz.ru/',
       start_urls: ['https://www.kumz.ru/products/'],

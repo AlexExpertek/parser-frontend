@@ -164,7 +164,7 @@ describe('SourcesTable', () => {
 
     expect(apiMocks.updateSource).toHaveBeenCalledWith(
       1,
-      expect.objectContaining({ key: 'metaprom', name: 'Метапром обновлён' }),
+      expect.objectContaining({ name: 'Метапром обновлён' }),
     );
     await waitForText(wrapper, 'Метапром обновлён');
     expect(wrapper.find('.drawer-stub__title').text()).toBe('Метапром обновлён');
@@ -222,7 +222,6 @@ describe('SourcesTable', () => {
     await flushPromises();
     expect(wrapper.find('.modal-stub__title').text()).toBe('Добавить источник');
 
-    await wrapper.find('input[placeholder="например: kumz"]').setValue('new_site');
     await wrapper.find('input[placeholder="например: КУМЗ"]').setValue('Новый сайт');
     await wrapper.find('input[placeholder="https://example.ru/"]').setValue('https://new.example/');
     apiMocks.fetchSources.mockResolvedValue([created, sourceOne, sourceTwo]);
@@ -231,7 +230,6 @@ describe('SourcesTable', () => {
 
     expect(apiMocks.createSource).toHaveBeenCalledWith(
       expect.objectContaining({
-        key: 'new_site',
         name: 'Новый сайт',
         base_url: 'https://new.example/',
       }),
