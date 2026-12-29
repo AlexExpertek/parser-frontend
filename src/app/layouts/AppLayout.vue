@@ -90,7 +90,7 @@ const pageTitle = computed(() => {
 const userName = computed(() => auth.user?.username ?? 'admin');
 const userInitial = computed(() => userName.value.slice(0, 1).toUpperCase());
 const userRoleLabel = computed(() =>
-  auth.isSuperadmin ? 'суперадминистратор' : 'администратор',
+  auth.isSuperadmin ? 'разработчик-администратор' : 'пользователь',
 );
 
 watch(

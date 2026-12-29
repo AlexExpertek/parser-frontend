@@ -301,8 +301,11 @@ const taskOptions = computed(() =>
   })),
 );
 
+const hasFilterCriteria = computed(() =>
+  Boolean(runIdFilter.value || sourceIdFilter.value || debouncedSearch.value),
+);
 const hasActiveFilters = computed(
-  () => Boolean(runIdFilter.value || sourceIdFilter.value || debouncedSearch.value),
+  () => hasFilterCriteria.value || sortBy.value !== null,
 );
 
 const shownRange = computed(() => {
@@ -324,6 +327,8 @@ const exportProducts = async (format: ExportFormat): Promise<void> => {
         source_id: sourceIdFilter.value,
         q: debouncedSearch.value || undefined,
         industry_id: props.industryId,
+        sort_by: sortBy.value ?? undefined,
+        sort_order: sortOrder.value ?? undefined,
       },
       format,
     );
@@ -486,12 +491,12 @@ const onItemUpdated = (updated: ItemResponse): void => {
       <div v-if="items.length === 0" class="pf-explorer__empty">
         <EmptyState
           :title="
-            industryId !== undefined && !hasActiveFilters
+            industryId !== undefined && !hasFilterCriteria
               ? 'У сферы пока нет товаров'
               : 'Ничего не найдено'
           "
           :description="
-            industryId !== undefined && !hasActiveFilters
+            industryId !== undefined && !hasFilterCriteria
               ? 'Товары появятся здесь, когда парсер отнесёт их к этой сфере или вы назначите сферу в карточке товара.'
               : 'Попробуйте изменить фильтры или сбросить поисковый запрос.'
           "

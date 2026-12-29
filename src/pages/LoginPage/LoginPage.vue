@@ -55,7 +55,7 @@ const handleSubmit = async (): Promise<void> => {
       <div class="pf-login__panel-head">
         <span class="pf-login__eyebrow">Вход в систему</span>
         <h1>Авторизация</h1>
-        <p>Введите логин и пароль администратора, чтобы продолжить.</p>
+        <p>Введите логин и пароль, чтобы продолжить.</p>
       </div>
 
       <a-alert

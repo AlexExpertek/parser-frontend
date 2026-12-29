@@ -184,11 +184,14 @@ const onTableChange = (
   page.value = 1;
 };
 
-const hasActiveFilters = computed(
+const hasFilterCriteria = computed(
   () =>
     Boolean(
       debouncedSearch.value || statusFilter.value || dateFrom.value || dateTo.value,
     ),
+);
+const hasActiveFilters = computed(
+  () => hasFilterCriteria.value || sortBy.value !== null,
 );
 
 const resetFilters = (): void => {
@@ -410,7 +413,7 @@ const customRow = (record: MailingResponse) => {
         </a-table>
 
         <EmptyState
-          v-else-if="hasActiveFilters"
+          v-else-if="hasFilterCriteria"
           title="Ничего не найдено"
           description="Попробуйте изменить фильтры или сбросить поисковый запрос."
         >

@@ -234,8 +234,19 @@ const recipientOptions = computed<RecipientOption[]>(() => {
   return options;
 });
 
+const filteredRecipientOptions = computed<RecipientOption[]>(() => {
+  const q = recipientSearch.value.trim().toLowerCase();
+  if (!q) return recipientOptions.value;
+  return recipientOptions.value.filter(
+    (option) =>
+      option.email.toLowerCase().includes(q) || option.subtitle.toLowerCase().includes(q),
+  );
+});
+
 const hiddenSelectedOptions = computed<RecipientOption[]>(() => {
-  const visible = new Set(recipientOptions.value.map((option) => option.email.toLowerCase()));
+  const visible = new Set(
+    filteredRecipientOptions.value.map((option) => option.email.toLowerCase()),
+  );
   const result: RecipientOption[] = [];
   for (const email of selectedEmails.value) {
     if (visible.has(email)) continue;
@@ -249,15 +260,6 @@ const hiddenSelectedOptions = computed<RecipientOption[]>(() => {
     );
   }
   return result;
-});
-
-const filteredRecipientOptions = computed<RecipientOption[]>(() => {
-  const q = recipientSearch.value.trim().toLowerCase();
-  if (!q) return recipientOptions.value;
-  return recipientOptions.value.filter(
-    (option) =>
-      option.email.toLowerCase().includes(q) || option.subtitle.toLowerCase().includes(q),
-  );
 });
 
 const recipientsLoading = computed(() => contactsQuery.isPending.value);

@@ -184,6 +184,12 @@ const close = (): void => {
 
           <section class="pf-product-drawer__section">
             <h3>Сферы</h3>
+            <a-alert
+              v-if="industriesQuery.isError.value"
+              type="warning"
+              show-icon
+              message="Не удалось загрузить сферы"
+            />
             <a-select
               :value="selectedIndustryIds"
               :options="industryOptions"

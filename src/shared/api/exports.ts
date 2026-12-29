@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { ExportFormat } from './types';
+import type { ExportFormat, ItemsQuery } from './types';
 import { downloadBlob, filenameFromDisposition } from '@/shared/lib/download';
 
 export interface ProductsExportFilters {
@@ -7,6 +7,8 @@ export interface ProductsExportFilters {
   source_id?: number;
   q?: string;
   industry_id?: number;
+  sort_by?: ItemsQuery['sort_by'];
+  sort_order?: ItemsQuery['sort_order'];
 }
 
 const cleanParams = (params: Record<string, unknown>): Record<string, unknown> => {

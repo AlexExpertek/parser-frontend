@@ -152,7 +152,10 @@ const createSource = async (): Promise<void> => {
     const source = await createCompanySource(selected.value.id);
     selected.value = { ...selected.value, source_id: source.id };
     message.success(`Источник «${source.name}» создан`);
-    await queryClient.invalidateQueries({ queryKey: ['companies'] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['companies'] }),
+      queryClient.invalidateQueries({ queryKey: ['sources'] }),
+    ]);
   } catch (error) {
     message.error(getErrorMessage(error));
   } finally {

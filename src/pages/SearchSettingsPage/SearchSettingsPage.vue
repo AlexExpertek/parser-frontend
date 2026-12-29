@@ -59,20 +59,20 @@ const applyActive = (data: SearchSettingsResponse): void => {
   activeLoaded.value = true;
 };
 
+const hasChanges = computed(() => {
+  if (!activeLoaded.value) return false;
+  return JSON.stringify(normalizeSearchConfig(config.value)) !== baseJson.value;
+});
+
 watch(
   () => activeQuery.data.value,
   (data) => {
-    if (data && !activeLoaded.value) {
+    if (data && (!activeLoaded.value || !hasChanges.value)) {
       applyActive(data);
     }
   },
   { immediate: true },
 );
-
-const hasChanges = computed(() => {
-  if (!activeLoaded.value) return false;
-  return JSON.stringify(normalizeSearchConfig(config.value)) !== baseJson.value;
-});
 
 const initialLoading = computed(() => activeQuery.isPending.value && !activeLoaded.value);
 const pageError = computed(() => getErrorMessage(activeQuery.error.value));
@@ -123,8 +123,12 @@ const restoreVersion = async (version: number): Promise<void> => {
   }
 };
 
-const refreshAll = (): void => {
-  void activeQuery.refetch();
+const refreshAll = async (): Promise<void> => {
+  const hadChanges = activeLoaded.value && hasChanges.value;
+  await activeQuery.refetch();
+  if (hadChanges) {
+    message.info('Есть несохранённые изменения — настройки с сервера не применены');
+  }
   void historyQuery.refetch();
 };
 

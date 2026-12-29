@@ -105,7 +105,7 @@ const onPageChange = (page: number): void => {
                     <b>{{ formatNumber(record.pages_processed) }}</b> стр.
                   </span>
                   <span class="pf-tasks-table__stat">
-                    <b>{{ formatNumber(record.items_found) }}</b> тов.
+                    <b>{{ formatNumber(record.items_found) }}</b> найд.
                   </span>
                 </template>
                 <span
