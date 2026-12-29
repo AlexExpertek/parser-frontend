@@ -14,7 +14,6 @@ import {
 
 import {
   downloadContactsExport,
-  fetchCompanies,
   fetchContacts,
   fetchIndustries,
   getErrorMessage,
@@ -113,17 +112,13 @@ const query = useQuery({
 const summaryQuery = useQuery({
   queryKey: computed(() => ['contacts-summary', props.runId]),
   queryFn: async () => {
-    const [contacts, companies] = await Promise.all([
-      fetchContacts({ run_id: props.runId, limit: 1 }),
-      fetchCompanies({ run_id: props.runId, limit: 1 }),
-    ]);
-    return { contacts: contacts.total, companies: companies.total };
+    const contacts = await fetchContacts({ run_id: props.runId, limit: 1 });
+    return { contacts: contacts.total };
   },
 });
 
 const contacts = computed(() => query.data.value?.items ?? []);
 const total = computed(() => query.data.value?.total ?? 0);
-const companiesTotal = computed(() => summaryQuery.data.value?.companies ?? 0);
 const contactsTotal = computed(() => summaryQuery.data.value?.contacts ?? 0);
 const initialLoading = computed(() => query.isPending.value && contacts.value.length === 0);
 const hasError = computed(() => query.isError.value);
@@ -176,10 +171,6 @@ defineExpose({ refresh });
 <template>
   <div class="pf-contacts">
     <div class="pf-contacts__summary">
-      <span class="pf-contacts__summary-item">
-        Компаний: <strong>{{ companiesTotal }}</strong>
-      </span>
-      <span class="pf-contacts__summary-sep">·</span>
       <span class="pf-contacts__summary-item">
         Контактов: <strong>{{ contactsTotal }}</strong>
       </span>
@@ -356,10 +347,6 @@ defineExpose({ refresh });
     font-size: 15px;
     color: var(--pf-text);
   }
-}
-
-.pf-contacts__summary-sep {
-  color: var(--pf-text-3);
 }
 
 .pf-contacts__toolbar {
