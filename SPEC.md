@@ -59,13 +59,13 @@
 ### 3.1. AppLayout
 
 - Меню: **Задачи** (`/tasks`), **Сферы** (`/industries`), **Рассылки** (`/mailings`), **Источники** (`/sources`), **Настройки поиска** (`/search-settings`), **Мониторинг** (`/monitoring`) — в самом низу меню и только для `superadmin`.
-- Шапка: название раздела, переключатель темы, пользователь (`GET /auth/me`: `username`, `role` — подпись «разработчик-администратор» для `superadmin` / «пользователь» для `admin`), выход (`auth.logout()` вызывает `POST /auth/logout`, очищает состояние и ведёт на `/login`).
+- Шапка: название раздела, пользователь (`GET /auth/me`: `username`, `role` — подпись «разработчик-администратор» для `superadmin` / «пользователь» для `admin`), выход (`auth.logout()` вызывает `POST /auth/logout`, очищает состояние и ведёт на `/login`). Переключатель темы скрыт (`ThemeToggle` имеет `display: none`).
 - Мобильный режим: сайдбар открывается кнопкой-меню, закрывается по оверлею/переходу.
 - Будущие разделы (RAG, полная интеграция с Битрикс24, планировщик) и health-индикатор не добавляются.
 
 ### 3.2. LoginPage (`/login`)
 
-- Карточка входа с формой `username`/`password` (Ant Design Vue Form, валидация, состояние загрузки), переключатель темы, сообщение об успешном входе — «Добро пожаловать».
+- Карточка входа с формой `username`/`password` (Ant Design Vue Form, валидация, состояние загрузки), сообщение об успешном входе — «Добро пожаловать»; переключатель темы скрыт (`display: none`).
 - Галочка **«Сохранить вход»** под полем пароля (выровнена по левому краю). `POST /auth/login` отправляет `{username, password, remember}`.
 - Access-JWT сохраняется в `sessionStorage` (`pf_token`) через Pinia auth-store; затем `GET /auth/me` (получает `role`).
 - При `remember=true` backend выставляет HttpOnly-cookie `pf_refresh_token`; фронт ставит только флаг `pf_remember_session=1` в `localStorage` для попытки восстановления сессии. Пароль/логин в `localStorage` не хранятся; старый ключ `pf_remembered_login` принудительно удаляется при запуске приложения.
@@ -325,7 +325,7 @@ CORS backend разрешает `http://localhost:5173` с credentials; Vite dev
 
 - **SCSS (Dart Sass)**: в SFC `<style scoped lang="scss">`, в глобальных файлах `@use`/`@forward` (без `@import`).
 - `app/styles/_variables.scss` — брейкпоинты/размеры; `_mixins.scss` — миксины; `_themes.scss` — CSS-переменные светлой/тёмной темы; `global.scss` — база, утилиты, скроллбары, AntD-переопределения.
-- **Тема:** `ConfigProvider` c `theme.defaultAlgorithm`/`theme.darkAlgorithm` и токенами (primary, поверхности, таблицы, drawer, modal); переключатель `ThemeToggle` в шапке и на `/login`; режим в Pinia; сохраняется в `localStorage` (`pf-theme`), при первом входе — `prefers-color-scheme`; на `<html>` выставляется `data-theme="light|dark"`.
+- **Тема:** `ConfigProvider` c `theme.defaultAlgorithm`/`theme.darkAlgorithm` и токенами (primary, поверхности, таблицы, drawer, modal); переключатель `ThemeToggle` (шапка и `/login`) скрыт через `display: none`; режим в Pinia; сохраняется в `localStorage` (`pf-theme`), при первом входе — `prefers-color-scheme`; на `<html>` выставляется `data-theme="light|dark"`.
 - **Шрифт:** Inter (`@fontsource-variable/inter`), подключён в `main.ts`; `fontFamily` в токенах AntD и `body`.
 - **Размер кнопок:** кнопки «Обновить» и «Отмена» (а также парные основные действия в шапках страниц и футерах модалок — «Запустить»/«Запуск», «Добавить сферу», «Добавить источник», «Экспорт XLSX», «Создать рассылку», «Сохранить»/«Добавить», «Сохранить черновик», «Отправить», «Редактировать», «Удалить», «Отменить», CSV/XLSX в контактах) используют `size="large"` — тот же размер (40px), что и кнопка «Запустить» на `/tasks`; в popconfirm с «Отмена» кнопки также `size: 'large'`.
 - Адаптивность: сайдбар превращается в off-canvas < 900px (кнопка-меню, оверлей); таблицы имеют горизонтальный скролл; тулбары/карточки переносятся; на странице «Сферы» колонки дерева/товаров складываются в одну при ширине ≤960px; все Drawer'ы используют адаптивную ширину `min(<desktop>, 100vw)` (`ProductDrawer` 580, `CompaniesExplorer` 620, `SourcesTable` 600, история настроек 620) и на мобильных занимают всю ширину экрана; модалки AntD сжимаются по viewport.

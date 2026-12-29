@@ -38,7 +38,7 @@ const title = computed(() =>
 
 <style scoped lang="scss">
 .pf-theme-toggle {
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
   padding: 0;
