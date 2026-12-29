@@ -1,16 +1,6 @@
 import type { MailingStatus } from '@/shared/api/types';
 
-export type { MailingContentFilter, MailingStatus } from '@/shared/api/types';
-
-export const mailingContentSummary = (row: {
-  items_count: number;
-  companies_count: number;
-}): string => {
-  const parts: string[] = [];
-  if (row.items_count > 0) parts.push(`Товары: ${row.items_count}`);
-  if (row.companies_count > 0) parts.push(`Компании: ${row.companies_count}`);
-  return parts.length > 0 ? parts.join(' · ') : '—';
-};
+export type { MailingStatus } from '@/shared/api/types';
 
 export const mailingStatusLabel = (status: string): string => {
   switch (status) {

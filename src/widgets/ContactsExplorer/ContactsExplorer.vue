@@ -217,7 +217,7 @@ defineExpose({ refresh });
       </a-button>
       <a-button
         :loading="exporting === 'csv'"
-        :disabled="exporting !== null"
+        :disabled="exporting !== null || total === 0"
         @click="exportContacts('csv')"
       >
         <template #icon><DownloadOutlined /></template>
@@ -225,13 +225,20 @@ defineExpose({ refresh });
       </a-button>
       <a-button
         :loading="exporting === 'xlsx'"
-        :disabled="exporting !== null"
+        :disabled="exporting !== null || total === 0"
         @click="exportContacts('xlsx')"
       >
         <template #icon><DownloadOutlined /></template>
         XLSX
       </a-button>
     </div>
+
+    <a-alert
+      v-if="industriesQuery.isError.value"
+      type="warning"
+      show-icon
+      message="Не удалось загрузить сферы"
+    />
 
     <div v-if="initialLoading" class="pf-card">
       <TableSkeleton :rows="5" />

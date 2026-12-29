@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  mailingContentSummary,
   mailingStatusColor,
   mailingStatusLabel,
   mailingStatusOptions,
@@ -34,14 +33,5 @@ describe('mailings lib', () => {
     expect(recipientStatusLabel('sent')).toBe('Отправлено');
     expect(recipientStatusLabel('pending')).toBe('Ожидает');
     expect(recipientStatusLabel('failed')).toBe('Ошибка');
-  });
-
-  it('summarizes mailing content', () => {
-    expect(mailingContentSummary({ items_count: 2, companies_count: 0 })).toBe('Товары: 2');
-    expect(mailingContentSummary({ items_count: 0, companies_count: 3 })).toBe('Компании: 3');
-    expect(mailingContentSummary({ items_count: 2, companies_count: 3 })).toBe(
-      'Товары: 2 · Компании: 3',
-    );
-    expect(mailingContentSummary({ items_count: 0, companies_count: 0 })).toBe('—');
   });
 });

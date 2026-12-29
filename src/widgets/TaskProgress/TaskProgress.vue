@@ -5,9 +5,9 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   FileTextOutlined,
-  ShoppingOutlined,
   StopOutlined,
   SyncOutlined,
+  TeamOutlined,
   WarningOutlined,
 } from '@ant-design/icons-vue';
 
@@ -24,11 +24,30 @@ const isActive = computed(() => props.run.status === 'running' || props.run.stat
 const isRunning = computed(() => props.run.status === 'running');
 const isCompanySearch = computed(() => props.run.kind === 'company_search');
 
+const PROVIDER_LABELS: Record<string, string> = {
+  checko: 'Чекко',
+  productcenter: 'ProductCenter',
+  proizvoditel_rf: 'Производитель.рф',
+  google: 'Google',
+};
+
+const companyProvidersLabel = computed(() => {
+  const raw = props.run.params?.providers;
+  if (!Array.isArray(raw)) return '';
+  return raw
+    .filter((item): item is string => typeof item === 'string')
+    .map((provider) => PROVIDER_LABELS[provider] ?? provider)
+    .join(', ');
+});
+
 const stageText = computed(() => {
   if (props.run.cancel_requested && isActive.value) return 'Запрошена отмена задачи';
   if (props.run.status === 'queued') return 'Задача в очереди — ожидает запуска';
   if (props.run.status === 'running') {
-    if (isCompanySearch.value) return 'Идёт поиск компаний в Чекко';
+    if (isCompanySearch.value) {
+      const providers = companyProvidersLabel.value;
+      return providers ? `Идёт поиск компаний: ${providers}` : 'Идёт поиск компаний';
+    }
     const source = props.currentSourceLabel ?? 'определяется источник';
     return props.currentSourceStatus === 'finished'
       ? `Завершён источник: ${source}`
@@ -91,11 +110,11 @@ const statusIcon = computed(() => {
       <div class="pf-task-progress__stat">
         <div class="pf-task-progress__stat-icon pf-task-progress__stat-icon--green">
           <BankOutlined v-if="isCompanySearch" />
-          <ShoppingOutlined v-else />
+          <TeamOutlined v-else />
         </div>
         <div>
           <span class="pf-task-progress__label">
-            {{ isCompanySearch ? 'Компаний найдено' : 'Товаров найдено' }}
+            {{ isCompanySearch ? 'Компаний найдено' : 'Найдено записей' }}
           </span>
           <strong class="pf-task-progress__value">{{ formatNumber(run.items_found) }}</strong>
         </div>

@@ -21,6 +21,7 @@ import {
 
 import {
   createMailing,
+  deleteMailingAttachment,
   fetchContacts,
   fetchIndustries,
   getErrorMessage,
@@ -28,6 +29,7 @@ import {
   uploadMailingAttachment,
 } from '@/shared/api';
 import type {
+  ContactResponse,
   MailingAction,
   MailingCreateRequest,
   MailingDetailResponse,
@@ -39,6 +41,7 @@ const HARDCODED_RECIPIENT_EMAIL = 'klavrenuk@yandex.ru';
 const HARDCODED_SENDER_EMAIL = 'info@tdsm.ru';
 const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
 const MAX_ATTACHMENTS = 10;
+const CONTACTS_PAGE_SIZE = 500;
 
 interface RecipientOption {
   email: string;
@@ -64,6 +67,9 @@ const form = reactive({
 const selectedEmails = ref<string[]>([]);
 const recipientSearch = ref('');
 const industryFilter = ref<number | undefined>(undefined);
+const contactCache = ref<Record<string, RecipientOption>>({});
+const preservedItemIds = ref<number[]>([]);
+const preservedCompanyIds = ref<number[]>([]);
 const fileList = ref<UploadFile[]>([]);
 const savingAction = ref<MailingAction | null>(null);
 
@@ -98,17 +104,39 @@ onBeforeUnmount(() => {
   editor.value?.destroy();
 });
 
+const normalizeLinkUrl = (raw: string): string | null => {
+  let value = raw.trim();
+  if (!value) return null;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) {
+    value = `https://${value}`;
+  }
+  try {
+    const parsed = new URL(value);
+    if (!['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol)) {
+      return null;
+    }
+    return value;
+  } catch {
+    return null;
+  }
+};
+
 const setLink = (): void => {
   const instance = editor.value;
   if (!instance) return;
   const previousUrl = (instance.getAttributes('link').href as string | undefined) ?? '';
-  const url = window.prompt('Ссылка', previousUrl || 'https://');
-  if (url === null) return;
-  if (url.trim() === '') {
+  const raw = window.prompt('Ссылка', previousUrl || 'https://');
+  if (raw === null) return;
+  if (raw.trim() === '') {
     instance.chain().focus().extendMarkRange('link').unsetLink().run();
     return;
   }
-  instance.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
+  const href = normalizeLinkUrl(raw);
+  if (!href) {
+    antMessage.warning('Некорректная ссылка');
+    return;
+  }
+  instance.chain().focus().extendMarkRange('link').setLink({ href }).run();
 };
 
 const industriesQuery = useQuery({
@@ -125,17 +153,54 @@ const industryOptions = computed(() =>
   })),
 );
 
+const fetchAllContacts = async (industryId?: number): Promise<ContactResponse[]> => {
+  const items: ContactResponse[] = [];
+  let offset = 0;
+  for (;;) {
+    const response = await fetchContacts({
+      email_only: true,
+      limit: CONTACTS_PAGE_SIZE,
+      offset,
+      industry_id: industryId,
+    });
+    items.push(...response.items);
+    offset += response.items.length;
+    if (response.items.length === 0 || items.length >= response.total) break;
+  }
+  return items;
+};
+
 const contactsQuery = useQuery({
   queryKey: computed(() => ['mailing-recipient-contacts', industryFilter.value ?? null]),
-  queryFn: () =>
-    fetchContacts({
-      email_only: true,
-      limit: 500,
-      industry_id: industryFilter.value || undefined,
-    }),
+  queryFn: () => fetchAllContacts(industryFilter.value || undefined),
   enabled: computed(() => props.open),
   staleTime: 30 * 1000,
 });
+
+const contactToOption = (contact: ContactResponse): RecipientOption | null => {
+  const email = (contact.email ?? '').trim();
+  if (!email) return null;
+  const details = [contact.company_name, contact.context_name].filter(Boolean).join(' · ');
+  const spheres = (contact.industries ?? []).map((industry) => industry.name).join(', ');
+  const subtitle = [contactSourceLabel(contact.source_type), details, spheres]
+    .filter(Boolean)
+    .join(' · ');
+  return { email, subtitle, contactId: contact.id };
+};
+
+watch(
+  () => contactsQuery.data.value,
+  (contacts) => {
+    if (!contacts) return;
+    const next = { ...contactCache.value };
+    for (const contact of contacts) {
+      const option = contactToOption(contact);
+      if (option) next[option.email.toLowerCase()] = option;
+    }
+    contactCache.value = next;
+  },
+  { immediate: true },
+);
 
 const recipientOptions = computed<RecipientOption[]>(() => {
   const options: RecipientOption[] = [
@@ -146,24 +211,32 @@ const recipientOptions = computed<RecipientOption[]>(() => {
     },
   ];
   const seen = new Set<string>([HARDCODED_RECIPIENT_EMAIL.toLowerCase()]);
-  for (const contact of contactsQuery.data.value?.items ?? []) {
-    const email = (contact.email ?? '').trim();
-    if (!email) continue;
-    const key = email.toLowerCase();
+  for (const contact of contactsQuery.data.value ?? []) {
+    const option = contactToOption(contact);
+    if (!option) continue;
+    const key = option.email.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const details = [contact.company_name, contact.context_name].filter(Boolean).join(' · ');
-    const spheres = (contact.industries ?? []).map((industry) => industry.name).join(', ');
-    const subtitle = [contactSourceLabel(contact.source_type), details, spheres]
-      .filter(Boolean)
-      .join(' · ');
-    options.push({
-      email,
-      subtitle,
-      contactId: contact.id,
-    });
+    options.push(option);
   }
   return options;
+});
+
+const hiddenSelectedOptions = computed<RecipientOption[]>(() => {
+  const visible = new Set(recipientOptions.value.map((option) => option.email.toLowerCase()));
+  const result: RecipientOption[] = [];
+  for (const email of selectedEmails.value) {
+    if (visible.has(email)) continue;
+    const cached = contactCache.value[email];
+    result.push(
+      cached ?? {
+        email,
+        subtitle: 'Получатель сохранён из черновика',
+        contactId: null,
+      },
+    );
+  }
+  return result;
 });
 
 const filteredRecipientOptions = computed<RecipientOption[]>(() => {
@@ -226,6 +299,33 @@ watch(
     selectedEmails.value = mailing
       ? Array.from(new Set(mailing.recipients.map((recipient) => recipient.email.toLowerCase())))
       : [HARDCODED_RECIPIENT_EMAIL];
+    const nextCache = { ...contactCache.value };
+    if (mailing) {
+      for (const recipient of mailing.recipients) {
+        const email = (recipient.email ?? '').trim();
+        if (!email) continue;
+        const key = `${recipient.bitrix_id ?? ''}`;
+        const match = /^contact:(\d+)$/.exec(key);
+        if (match) {
+          nextCache[email.toLowerCase()] = {
+            email,
+            subtitle: recipient.name || 'Контакт',
+            contactId: Number(match[1]),
+          };
+        }
+      }
+    }
+    contactCache.value = nextCache;
+    preservedItemIds.value = mailing
+      ? mailing.items
+          .map((item) => item.item_id)
+          .filter((value): value is number => value !== null)
+      : [];
+    preservedCompanyIds.value = mailing
+      ? mailing.companies
+          .map((company) => company.company_id)
+          .filter((value): value is number => value !== null)
+      : [];
     fileList.value = mailing
       ? (mailing.attachments ?? []).map((attachment) => ({
           uid: `existing-${attachment.id}`,
@@ -293,7 +393,7 @@ const submit = async (action: MailingAction): Promise<void> => {
     return;
   }
   const contactByEmail = new Map<string, number>();
-  for (const option of recipientOptions.value) {
+  for (const option of [...Object.values(contactCache.value), ...recipientOptions.value]) {
     if (option.contactId !== null) {
       contactByEmail.set(option.email.toLowerCase(), option.contactId);
     }
@@ -312,7 +412,20 @@ const submit = async (action: MailingAction): Promise<void> => {
     antMessage.warning(`Можно прикрепить не более ${MAX_ATTACHMENTS} файлов`);
     return;
   }
+  const newFiles = new Map<string, File>();
+  for (const fileItem of fileList.value) {
+    const uid = String(fileItem.uid ?? '');
+    if (uid.startsWith('existing-')) continue;
+    const originFile = fileItem.originFileObj as File | undefined;
+    if (!originFile) continue;
+    if (originFile.size > MAX_ATTACHMENT_SIZE) {
+      antMessage.warning(`Файл «${originFile.name}» больше 10 МБ`);
+      return;
+    }
+    newFiles.set(uid, originFile);
+  }
   savingAction.value = action;
+  const uploadedNow: number[] = [];
   try {
     const attachmentIds: number[] = [];
     for (const fileItem of fileList.value) {
@@ -322,18 +435,15 @@ const submit = async (action: MailingAction): Promise<void> => {
         if (Number.isFinite(existingId)) attachmentIds.push(existingId);
         continue;
       }
-      const originFile = fileItem.originFileObj as File | undefined;
+      const originFile = newFiles.get(uid);
       if (!originFile) continue;
-      if (originFile.size > MAX_ATTACHMENT_SIZE) {
-        antMessage.warning(`Файл «${originFile.name}» больше 10 МБ`);
-        return;
-      }
       const dataBase64 = await readFileAsBase64(originFile);
       const uploaded = await uploadMailingAttachment({
         filename: originFile.name,
         content_type: originFile.type || null,
         data_base64: dataBase64,
       });
+      uploadedNow.push(uploaded.id);
       attachmentIds.push(uploaded.id);
     }
     const payload: MailingCreateRequest = {
@@ -343,8 +453,8 @@ const submit = async (action: MailingAction): Promise<void> => {
       contact_ids: contactIds,
       emails,
       attachment_ids: attachmentIds,
-      item_ids: [],
-      company_ids: [],
+      item_ids: preservedItemIds.value,
+      company_ids: preservedCompanyIds.value,
       action,
     };
     const saved = props.mailing
@@ -354,6 +464,9 @@ const submit = async (action: MailingAction): Promise<void> => {
     emit('saved', saved);
     emit('update:open', false);
   } catch (error) {
+    await Promise.allSettled(
+      uploadedNow.map((attachmentId) => deleteMailingAttachment(attachmentId)),
+    );
     antMessage.error(getErrorMessage(error));
   } finally {
     savingAction.value = null;
@@ -555,32 +668,54 @@ const submit = async (action: MailingAction): Promise<void> => {
             :options="industryOptions"
           />
         </div>
+        <a-alert
+          v-if="industriesQuery.isError.value"
+          type="warning"
+          show-icon
+          message="Не удалось загрузить сферы"
+        />
         <div v-if="recipientsLoading" class="pf-mailing-form__state">
           <a-skeleton active :paragraph="{ rows: 2 }" />
         </div>
-        <div v-else-if="recipientsError" class="pf-mailing-form__state">
-          <a-alert type="error" show-icon :message="recipientsError" />
-        </div>
-        <div v-else class="pf-mailing-form__recipients">
+        <template v-else>
+          <div v-if="recipientsError" class="pf-mailing-form__state">
+            <a-alert type="error" show-icon :message="recipientsError" />
+          </div>
           <div
-            v-for="option in filteredRecipientOptions"
-            :key="option.email.toLowerCase()"
-            class="pf-mailing-form__recipient"
+            v-if="hiddenSelectedOptions.length > 0"
+            class="pf-mailing-form__hidden-selected"
           >
-            <a-checkbox
-              :checked="isEmailSelected(option.email)"
-              :disabled="saving"
-              @update:checked="toggleRecipient(option.email, $event)"
-            />
-            <span class="pf-mailing-form__recipient-text">
-              <strong>{{ option.email }}</strong>
-              <span>{{ option.subtitle }}</span>
-            </span>
+            <span class="pf-mailing-form__hint">Выбраны вне фильтра:</span>
+            <a-tag
+              v-for="option in hiddenSelectedOptions"
+              :key="option.email.toLowerCase()"
+              closable
+              @close="toggleRecipient(option.email, false)"
+            >
+              {{ option.email }}
+            </a-tag>
           </div>
-          <div v-if="filteredRecipientOptions.length === 0" class="pf-mailing-form__empty">
-            Контакты не найдены
+          <div class="pf-mailing-form__recipients">
+            <div
+              v-for="option in filteredRecipientOptions"
+              :key="option.email.toLowerCase()"
+              class="pf-mailing-form__recipient"
+            >
+              <a-checkbox
+                :checked="isEmailSelected(option.email)"
+                :disabled="saving"
+                @update:checked="toggleRecipient(option.email, $event)"
+              />
+              <span class="pf-mailing-form__recipient-text">
+                <strong>{{ option.email }}</strong>
+                <span>{{ option.subtitle }}</span>
+              </span>
+            </div>
+            <div v-if="filteredRecipientOptions.length === 0" class="pf-mailing-form__empty">
+              Контакты не найдены
+            </div>
           </div>
-        </div>
+        </template>
         <small class="pf-mailing-form__hint">
           Выбрано получателей: {{ selectedEmails.length }}
         </small>
@@ -973,6 +1108,13 @@ const submit = async (action: MailingAction): Promise<void> => {
 .pf-mailing-form__industry {
   width: 240px;
   max-width: 100%;
+}
+
+.pf-mailing-form__hidden-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .pf-mailing-form__recipients {

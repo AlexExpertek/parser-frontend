@@ -5,14 +5,11 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { message } from 'ant-design-vue';
 import {
   ArrowLeftOutlined,
-  BankOutlined,
   CalendarOutlined,
   DeleteOutlined,
   EditOutlined,
-  ExportOutlined,
   MailOutlined,
   ReloadOutlined,
-  ShoppingOutlined,
   TeamOutlined,
 } from '@ant-design/icons-vue';
 
@@ -172,16 +169,6 @@ const remove = async (): Promise<void> => {
           <span>получателей</span>
         </div>
         <div class="pf-mailing-detail__stat">
-          <ShoppingOutlined />
-          <strong>{{ mailing.items_count }}</strong>
-          <span>товаров</span>
-        </div>
-        <div class="pf-mailing-detail__stat">
-          <BankOutlined />
-          <strong>{{ mailing.companies_count }}</strong>
-          <span>компаний</span>
-        </div>
-        <div class="pf-mailing-detail__stat">
           <MailOutlined />
           <strong>{{ mailing.error_count }}</strong>
           <span>ошибок</span>
@@ -191,68 +178,6 @@ const remove = async (): Promise<void> => {
       <section v-if="mailing.body" class="pf-mailing-detail__section">
         <h3>Текст письма</h3>
         <div class="pf-mailing-detail__body">{{ mailing.body }}</div>
-      </section>
-
-      <section v-if="mailing.items.length > 0" class="pf-mailing-detail__section">
-        <h3>Товары в рассылке ({{ mailing.items.length }})</h3>
-        <div class="pf-mailing-detail__list">
-          <div v-for="item in mailing.items" :key="item.id" class="pf-mailing-detail__item">
-            <div>
-              <strong>{{ item.name ?? 'Без названия' }}</strong>
-              <span class="pf-muted">
-                {{ item.article ? `Артикул: ${item.article}` : 'Артикул не указан' }}
-              </span>
-            </div>
-            <a
-              v-if="item.url"
-              :href="item.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="pf-mailing-detail__link"
-            >
-              Открыть <ExportOutlined />
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="mailing.companies.length > 0" class="pf-mailing-detail__section">
-        <h3>Компании в рассылке ({{ mailing.companies.length }})</h3>
-        <div class="pf-mailing-detail__list">
-          <div
-            v-for="company in mailing.companies"
-            :key="company.id"
-            class="pf-mailing-detail__item"
-          >
-            <div>
-              <strong>{{ company.name }}</strong>
-              <span class="pf-muted">
-                {{ company.inn ? `ИНН ${company.inn}` : 'ИНН не указан' }}
-                <template v-if="company.region"> · {{ company.region }}</template>
-              </span>
-              <small v-if="company.emails.length || company.phones.length" class="pf-muted">
-                {{ [...company.emails, ...company.phones].slice(0, 4).join(', ') }}
-              </small>
-            </div>
-            <a
-              v-if="company.website"
-              :href="company.website"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="pf-mailing-detail__link"
-            >
-              Сайт <ExportOutlined />
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section
-        v-if="mailing.items.length === 0 && mailing.companies.length === 0"
-        class="pf-mailing-detail__section"
-      >
-        <h3>Контент</h3>
-        <span class="pf-muted">Товары и компании не выбраны — текстовая рассылка</span>
       </section>
 
       <section v-if="mailing.attachments.length > 0" class="pf-mailing-detail__section">
@@ -391,7 +316,7 @@ const remove = async (): Promise<void> => {
 
 .pf-mailing-detail__stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -456,7 +381,6 @@ const remove = async (): Promise<void> => {
   gap: 8px;
 }
 
-.pf-mailing-detail__item,
 .pf-mailing-detail__recipient {
   display: flex;
   align-items: center;
@@ -494,14 +418,6 @@ const remove = async (): Promise<void> => {
   flex: 0 0 auto;
 }
 
-.pf-mailing-detail__link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 .pf-mailing-detail__logs {
   display: flex;
   flex-direction: column;
@@ -529,7 +445,6 @@ const remove = async (): Promise<void> => {
     grid-template-columns: 1fr;
   }
 
-  .pf-mailing-detail__item,
   .pf-mailing-detail__recipient {
     flex-direction: column;
     align-items: flex-start;

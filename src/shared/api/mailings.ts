@@ -33,6 +33,10 @@ export const uploadMailingAttachment = async (
   return response.data;
 };
 
+export const deleteMailingAttachment = async (attachmentId: number): Promise<void> => {
+  await api.delete(`/mailings/attachments/${attachmentId}`);
+};
+
 export const fetchMailings = async (params: MailingsQuery = {}): Promise<MailingListResponse> => {
   const response = await api.get<MailingListResponse>('/mailings', { params });
   return response.data;

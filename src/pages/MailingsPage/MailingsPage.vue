@@ -12,14 +12,9 @@ import {
 } from '@ant-design/icons-vue';
 
 import { fetchMailings, getErrorMessage } from '@/shared/api';
-import type {
-  MailingContentFilter,
-  MailingDetailResponse,
-  MailingResponse,
-} from '@/shared/api/types';
+import type { MailingDetailResponse, MailingResponse } from '@/shared/api/types';
 import { formatDateTime } from '@/shared/lib/format';
 import {
-  mailingContentSummary,
   mailingStatusColor,
   mailingStatusLabel,
   mailingStatusOptions,
@@ -31,12 +26,6 @@ import TableSkeleton from '@/shared/ui/TableSkeleton.vue';
 import MailingFormModal from '@/widgets/MailingFormModal/MailingFormModal.vue';
 
 const PAGE_SIZE = 20;
-
-const CONTENT_OPTIONS: Array<{ value: MailingContentFilter; label: string }> = [
-  { value: 'products', label: 'С товарами' },
-  { value: 'companies', label: 'С компаниями' },
-  { value: 'both', label: 'Товары и компании' },
-];
 
 const route = useRoute();
 const router = useRouter();
@@ -80,12 +69,6 @@ const queryMatches = (current: Record<string, unknown>, desired: Record<string, 
 const searchInput = ref(queryString(route.query.q));
 const debouncedSearch = ref(searchInput.value);
 const statusFilter = ref<string | undefined>(queryString(route.query.status) || undefined);
-const rawContentQuery = queryString(route.query.content);
-const contentFilter = ref<MailingContentFilter | undefined>(
-  rawContentQuery === 'companies' || rawContentQuery === 'products' || rawContentQuery === 'both'
-    ? rawContentQuery
-    : undefined,
-);
 const dateFrom = ref(queryString(route.query.date_from));
 const dateTo = ref(queryString(route.query.date_to));
 const sortBy = ref(queryString(route.query.sort_by) || 'created_at');
@@ -97,7 +80,6 @@ const desiredQuery = (): Record<string, string> => {
   const query: Record<string, string> = {};
   if (debouncedSearch.value) query.q = debouncedSearch.value;
   if (statusFilter.value) query.status = statusFilter.value;
-  if (contentFilter.value) query.content = contentFilter.value;
   if (dateFrom.value) query.date_from = dateFrom.value;
   if (dateTo.value) query.date_to = dateTo.value;
   if (sortBy.value && sortBy.value !== 'created_at') query.sort_by = sortBy.value;
@@ -113,7 +95,7 @@ const pushQuery = (): void => {
 };
 
 watch(
-  [debouncedSearch, statusFilter, contentFilter, dateFrom, dateTo, sortBy, sortOrder, page],
+  [debouncedSearch, statusFilter, dateFrom, dateTo, sortBy, sortOrder, page],
   () => {
     pushQuery();
   },
@@ -127,11 +109,6 @@ watch(
     debouncedSearch.value = nextSearch;
     searchInput.value = nextSearch;
     statusFilter.value = queryString(query.status) || undefined;
-    const nextContent = queryString(query.content);
-    contentFilter.value =
-      nextContent === 'companies' || nextContent === 'products' || nextContent === 'both'
-        ? nextContent
-        : undefined;
     dateFrom.value = queryString(query.date_from);
     dateTo.value = queryString(query.date_to);
     sortBy.value = queryString(query.sort_by) || 'created_at';
@@ -156,12 +133,6 @@ onBeforeUnmount(() => {
 
 const setStatus = (value: unknown): void => {
   statusFilter.value = typeof value === 'string' && value ? value : undefined;
-  page.value = 1;
-};
-
-const setContentFilter = (value: unknown): void => {
-  contentFilter.value =
-    value === 'products' || value === 'companies' || value === 'both' ? value : undefined;
   page.value = 1;
 };
 
@@ -203,11 +174,7 @@ const onTableChange = (
 const hasActiveFilters = computed(
   () =>
     Boolean(
-      debouncedSearch.value ||
-        statusFilter.value ||
-        contentFilter.value ||
-        dateFrom.value ||
-        dateTo.value,
+      debouncedSearch.value || statusFilter.value || dateFrom.value || dateTo.value,
     ),
 );
 
@@ -219,7 +186,6 @@ const resetFilters = (): void => {
   searchInput.value = '';
   debouncedSearch.value = '';
   statusFilter.value = undefined;
-  contentFilter.value = undefined;
   dateFrom.value = '';
   dateTo.value = '';
   page.value = 1;
@@ -231,7 +197,6 @@ const listQuery = useQuery({
     {
       q: debouncedSearch.value,
       status: statusFilter.value ?? null,
-      content: contentFilter.value ?? null,
       date_from: dateFrom.value || null,
       date_to: dateTo.value || null,
       sort_by: sortBy.value,
@@ -243,7 +208,6 @@ const listQuery = useQuery({
     fetchMailings({
       q: debouncedSearch.value || undefined,
       status: statusFilter.value,
-      content: contentFilter.value,
       date_from: dateFrom.value || undefined,
       date_to: dateTo.value || undefined,
       sort_by: sortBy.value,
@@ -278,7 +242,6 @@ const columns = computed<TableColumnsType<MailingResponse>>(() => {
     { title: 'Рассылка', key: 'title', width: 300, ...sortable('title') },
     { title: 'Статус', key: 'status', width: 150, ...sortable('status') },
     { title: 'Получатели', key: 'recipients', width: 140, ...sortable('recipients') },
-    { title: 'Контент', key: 'content', width: 150 },
     { title: 'Автор', key: 'author', width: 120, ...sortable('author') },
     { title: 'Создана', key: 'created_at', width: 180, ...sortable('created_at') },
   ];
@@ -319,7 +282,7 @@ const customRow = (record: MailingResponse) => {
     <PageHeader
       eyebrow="Рассылки"
       title="Рассылки"
-      subtitle="История рассылок: получатели из Битрикс24, товары, компании и результаты отправки"
+      subtitle="История рассылок: получатели, вложения и результаты отправки"
     >
       <template #actions>
         <a-button :loading="listQuery.isFetching.value" @click="refresh">
@@ -352,14 +315,6 @@ const customRow = (record: MailingResponse) => {
           option-filter-prop="label"
           class="pf-mailings__select"
           @update:value="setStatus"
-        />
-        <a-select
-          :value="contentFilter"
-          :options="CONTENT_OPTIONS"
-          placeholder="Любой контент"
-          allow-clear
-          class="pf-mailings__select"
-          @update:value="setContentFilter"
         />
         <div class="pf-mailings__dates">
           <a-input
@@ -410,7 +365,7 @@ const customRow = (record: MailingResponse) => {
           :pagination="false"
           :custom-row="customRow"
           row-key="id"
-          :scroll="{ x: 1100 }"
+          :scroll="{ x: 980 }"
           @change="onTableChange"
         >
           <template #bodyCell="{ column, record }">
@@ -433,9 +388,6 @@ const customRow = (record: MailingResponse) => {
             </template>
             <template v-else-if="column.key === 'recipients'">
               <span>{{ record.sent_count }} / {{ record.recipients_count }}</span>
-            </template>
-            <template v-else-if="column.key === 'content'">
-              <span>{{ mailingContentSummary(record) }}</span>
             </template>
             <template v-else-if="column.key === 'author'">
               <span>{{ record.created_by ?? '—' }}</span>
@@ -460,7 +412,7 @@ const customRow = (record: MailingResponse) => {
         <EmptyState
           v-else
           title="Рассылок пока нет"
-          description="Создайте первую рассылку: выберите получателей из Битрикс24 и добавьте товары или компании."
+          description="Создайте первую рассылку: выберите получателей и заполните письмо."
         >
           <a-button type="primary" @click="openCreate">Создать рассылку</a-button>
         </EmptyState>
