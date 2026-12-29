@@ -60,8 +60,6 @@ const SORT_KEYS: ProductSortKey[] = [
   'industries',
   'created_at',
 ];
-const DEFAULT_SORT_BY: ProductSortKey = 'created_at';
-const DEFAULT_SORT_ORDER: 'asc' | 'desc' = 'desc';
 
 const route = useRoute();
 const router = useRouter();
@@ -82,9 +80,9 @@ const queryPositiveInt = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
 };
 
-const parseSortBy = (value: unknown): ProductSortKey => {
+const parseSortBy = (value: unknown): ProductSortKey | null => {
   const raw = queryString(value);
-  return (SORT_KEYS as string[]).includes(raw) ? (raw as ProductSortKey) : DEFAULT_SORT_BY;
+  return (SORT_KEYS as string[]).includes(raw) ? (raw as ProductSortKey) : null;
 };
 
 const normalizeQuery = (query: Record<string, unknown>): Record<string, string> => {
@@ -114,11 +112,15 @@ const sourceIdFilter = ref<number | undefined>(
 const searchInput = ref(props.syncUrl ? queryString(route.query.q) : '');
 const debouncedSearch = ref(searchInput.value);
 const page = ref(props.syncUrl ? (queryPositiveInt(route.query.page) ?? 1) : 1);
-const sortBy = ref<ProductSortKey>(
-  props.syncUrl ? parseSortBy(route.query.sort_by) : DEFAULT_SORT_BY,
+const sortBy = ref<ProductSortKey | null>(
+  props.syncUrl ? parseSortBy(route.query.sort_by) : null,
 );
-const sortOrder = ref<'asc' | 'desc'>(
-  props.syncUrl && queryString(route.query.sort_order) === 'asc' ? 'asc' : DEFAULT_SORT_ORDER,
+const sortOrder = ref<'asc' | 'desc' | null>(
+  props.syncUrl && sortBy.value
+    ? queryString(route.query.sort_order) === 'desc'
+      ? 'desc'
+      : 'asc'
+    : null,
 );
 
 let searchTimer: number | null = null;
@@ -128,8 +130,8 @@ const desiredQuery = (): Record<string, string> => {
   if (runIdFilter.value) query.run_id = String(runIdFilter.value);
   if (sourceIdFilter.value) query.source_id = String(sourceIdFilter.value);
   if (debouncedSearch.value) query.q = debouncedSearch.value;
-  if (sortBy.value !== DEFAULT_SORT_BY) query.sort_by = sortBy.value;
-  if (sortBy.value !== DEFAULT_SORT_BY || sortOrder.value !== DEFAULT_SORT_ORDER) {
+  if (sortBy.value && sortOrder.value) {
+    query.sort_by = sortBy.value;
     query.sort_order = sortOrder.value;
   }
   if (page.value > 1) query.page = String(page.value);
@@ -159,8 +161,11 @@ if (props.syncUrl) {
       searchInput.value = nextSearch;
       debouncedSearch.value = nextSearch;
       sortBy.value = parseSortBy(query.sort_by);
-      sortOrder.value =
-        queryString(query.sort_order) === 'asc' ? 'asc' : DEFAULT_SORT_ORDER;
+      sortOrder.value = sortBy.value
+        ? queryString(query.sort_order) === 'desc'
+          ? 'desc'
+          : 'asc'
+        : null;
       page.value = queryPositiveInt(query.page) ?? 1;
     },
   );
@@ -201,8 +206,8 @@ const resetFilters = (): void => {
   sourceIdFilter.value = undefined;
   searchInput.value = '';
   debouncedSearch.value = '';
-  sortBy.value = DEFAULT_SORT_BY;
-  sortOrder.value = DEFAULT_SORT_ORDER;
+  sortBy.value = null;
+  sortOrder.value = null;
   page.value = 1;
 };
 
@@ -244,8 +249,8 @@ const itemsQuery = useQuery({
       source_id: sourceIdFilter.value,
       q: debouncedSearch.value || undefined,
       industry_id: props.industryId,
-      sort_by: sortBy.value,
-      sort_order: sortOrder.value,
+      sort_by: sortBy.value ?? undefined,
+      sort_order: sortOrder.value ?? undefined,
       limit: PAGE_SIZE,
       offset: (page.value - 1) * PAGE_SIZE,
     };
@@ -338,7 +343,7 @@ const columns = computed<TableColumnsType<ItemResponse>>(() => {
     sorter: true,
     sortDirections: ['ascend', 'descend'] as ('ascend' | 'descend')[],
     sortOrder:
-      sortBy.value === key
+      sortBy.value === key && sortOrder.value
         ? sortOrder.value === 'asc'
           ? ('ascend' as const)
           : ('descend' as const)
@@ -371,8 +376,8 @@ const onTableChange = (
     sortBy.value = key;
     sortOrder.value = active.order === 'ascend' ? 'asc' : 'desc';
   } else {
-    sortBy.value = DEFAULT_SORT_BY;
-    sortOrder.value = DEFAULT_SORT_ORDER;
+    sortBy.value = null;
+    sortOrder.value = null;
   }
   page.value = 1;
 };

@@ -71,8 +71,24 @@ const debouncedSearch = ref(searchInput.value);
 const statusFilter = ref<string | undefined>(queryString(route.query.status) || undefined);
 const dateFrom = ref(queryString(route.query.date_from));
 const dateTo = ref(queryString(route.query.date_to));
-const sortBy = ref(queryString(route.query.sort_by) || 'created_at');
-const sortOrder = ref<'asc' | 'desc'>(queryString(route.query.sort_order) === 'asc' ? 'asc' : 'desc');
+
+const COLUMN_SORT_FIELDS: Record<string, string> = {
+  title: 'title',
+  status: 'status',
+  recipients: 'recipients_count',
+  author: 'created_by',
+  created_at: 'created_at',
+};
+
+const parseSortField = (value: unknown): string | null => {
+  const raw = queryString(value);
+  return Object.values(COLUMN_SORT_FIELDS).includes(raw) ? raw : null;
+};
+
+const sortBy = ref<string | null>(parseSortField(route.query.sort_by));
+const sortOrder = ref<'asc' | 'desc' | null>(
+  sortBy.value ? (queryString(route.query.sort_order) === 'desc' ? 'desc' : 'asc') : null,
+);
 const page = ref(queryPositiveInt(route.query.page) ?? 1);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -82,8 +98,10 @@ const desiredQuery = (): Record<string, string> => {
   if (statusFilter.value) query.status = statusFilter.value;
   if (dateFrom.value) query.date_from = dateFrom.value;
   if (dateTo.value) query.date_to = dateTo.value;
-  if (sortBy.value && sortBy.value !== 'created_at') query.sort_by = sortBy.value;
-  if (sortOrder.value !== 'desc') query.sort_order = sortOrder.value;
+  if (sortBy.value && sortOrder.value) {
+    query.sort_by = sortBy.value;
+    query.sort_order = sortOrder.value;
+  }
   if (page.value > 1) query.page = String(page.value);
   return query;
 };
@@ -111,8 +129,12 @@ watch(
     statusFilter.value = queryString(query.status) || undefined;
     dateFrom.value = queryString(query.date_from);
     dateTo.value = queryString(query.date_to);
-    sortBy.value = queryString(query.sort_by) || 'created_at';
-    sortOrder.value = queryString(query.sort_order) === 'asc' ? 'asc' : 'desc';
+    sortBy.value = parseSortField(query.sort_by);
+    sortOrder.value = sortBy.value
+      ? queryString(query.sort_order) === 'desc'
+        ? 'desc'
+        : 'asc'
+      : null;
     page.value = queryPositiveInt(query.page) ?? 1;
   },
 );
@@ -140,14 +162,6 @@ const onDateChange = (): void => {
   page.value = 1;
 };
 
-const COLUMN_SORT_FIELDS: Record<string, string> = {
-  title: 'title',
-  status: 'status',
-  recipients: 'recipients_count',
-  author: 'created_by',
-  created_at: 'created_at',
-};
-
 interface TableSorter {
   columnKey?: string;
   order?: 'ascend' | 'descend' | null;
@@ -160,12 +174,12 @@ const onTableChange = (
 ): void => {
   const active = Array.isArray(sorter) ? sorter[0] : sorter;
   const field = active?.columnKey ? COLUMN_SORT_FIELDS[active.columnKey] : undefined;
-  if (!field || !active?.order) {
-    sortBy.value = 'created_at';
-    sortOrder.value = 'desc';
-  } else {
+  if (field && active?.order) {
     sortBy.value = field;
     sortOrder.value = active.order === 'ascend' ? 'asc' : 'desc';
+  } else {
+    sortBy.value = null;
+    sortOrder.value = null;
   }
   page.value = 1;
 };
@@ -187,6 +201,8 @@ const resetFilters = (): void => {
   statusFilter.value = undefined;
   dateFrom.value = '';
   dateTo.value = '';
+  sortBy.value = null;
+  sortOrder.value = null;
   page.value = 1;
 };
 
@@ -209,8 +225,8 @@ const listQuery = useQuery({
       status: statusFilter.value,
       date_from: dateFrom.value || undefined,
       date_to: dateTo.value || undefined,
-      sort_by: sortBy.value,
-      sort_order: sortOrder.value,
+      sort_by: sortBy.value ?? undefined,
+      sort_order: sortOrder.value ?? undefined,
       limit: PAGE_SIZE,
       offset: (page.value - 1) * PAGE_SIZE,
     }),
@@ -228,7 +244,7 @@ const statusOptions = computed(() => mailingStatusOptions());
 const columns = computed<TableColumnsType<MailingResponse>>(() => {
   const sortOrderFor = (columnKey: string): 'ascend' | 'descend' | null => {
     const field = COLUMN_SORT_FIELDS[columnKey];
-    if (!field || sortBy.value !== field) return null;
+    if (!field || sortBy.value !== field || !sortOrder.value) return null;
     return sortOrder.value === 'asc' ? 'ascend' : 'descend';
   };
   const sortable = (columnKey: string) => ({
