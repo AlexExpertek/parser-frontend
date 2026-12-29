@@ -2,16 +2,18 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query';
+import { message } from 'ant-design-vue';
 import type { TableColumnsType } from 'ant-design-vue';
 import {
   ClearOutlined,
+  DownloadOutlined,
   MailOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons-vue';
 
-import { fetchMailings, getErrorMessage } from '@/shared/api';
+import { downloadMailingsExport, fetchMailings, getErrorMessage } from '@/shared/api';
 import type { MailingDetailResponse, MailingResponse } from '@/shared/api/types';
 import { formatDateTime } from '@/shared/lib/format';
 import {
@@ -32,6 +34,7 @@ const router = useRouter();
 const queryClient = useQueryClient();
 const formOpen = ref(false);
 const editingMailing = ref<MailingDetailResponse | null>(null);
+const exporting = ref(false);
 
 const queryString = (value: unknown): string => {
   if (Array.isArray(value)) {
@@ -282,6 +285,26 @@ const refresh = (): void => {
   void listQuery.refetch();
 };
 
+const exportMailings = async (): Promise<void> => {
+  if (exporting.value) return;
+  exporting.value = true;
+  try {
+    await downloadMailingsExport({
+      q: debouncedSearch.value || undefined,
+      status: statusFilter.value || undefined,
+      date_from: dateFrom.value || undefined,
+      date_to: dateTo.value || undefined,
+      sort_by: sortBy.value ?? undefined,
+      sort_order: sortOrder.value ?? undefined,
+    });
+    message.success('Экспорт XLSX сформирован');
+  } catch (error) {
+    message.error(getErrorMessage(error));
+  } finally {
+    exporting.value = false;
+  }
+};
+
 const onPageChange = (nextPage: number): void => {
   page.value = nextPage;
 };
@@ -305,6 +328,14 @@ const customRow = (record: MailingResponse) => {
         <a-button :loading="listQuery.isFetching.value" @click="refresh">
           <template #icon><ReloadOutlined /></template>
           Обновить
+        </a-button>
+        <a-button
+          :loading="exporting"
+          :disabled="total === 0 || initialLoading || exporting"
+          @click="exportMailings"
+        >
+          <template #icon><DownloadOutlined /></template>
+          Экспорт XLSX
         </a-button>
         <a-button type="primary" @click="openCreate">
           <template #icon><PlusOutlined /></template>

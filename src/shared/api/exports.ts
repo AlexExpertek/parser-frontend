@@ -1,6 +1,6 @@
 import { api } from './client';
-import type { ExportFormat, ItemsQuery } from './types';
-import { downloadBlob, filenameFromDisposition } from '@/shared/lib/download';
+import type { ExportFormat, ItemsQuery, MailingContentFilter } from './types';
+import { datedFilename, downloadBlob, filenameFromDisposition } from '@/shared/lib/download';
 
 export interface ProductsExportFilters {
   run_id?: number;
@@ -25,7 +25,7 @@ export const downloadRunExport = async (runId: number, format: ExportFormat): Pr
   const header = response.headers['content-disposition'];
   const filename = filenameFromDisposition(
     typeof header === 'string' ? header : undefined,
-    `run_${runId}.${format}`,
+    datedFilename(`Задача_${runId}`, format),
   );
   downloadBlob(response.data, filename);
 };
@@ -50,7 +50,7 @@ export const downloadContactsExport = async (
   const header = response.headers['content-disposition'];
   const filename = filenameFromDisposition(
     typeof header === 'string' ? header : undefined,
-    `contacts.${format}`,
+    datedFilename('Контакты', format),
   );
   downloadBlob(response.data, filename);
 };
@@ -66,7 +66,34 @@ export const downloadProductsExport = async (
   const header = response.headers['content-disposition'];
   const filename = filenameFromDisposition(
     typeof header === 'string' ? header : undefined,
-    `products.${format}`,
+    datedFilename('Товары', format),
+  );
+  downloadBlob(response.data, filename);
+};
+
+export interface MailingsExportFilters {
+  q?: string;
+  status?: string;
+  content?: MailingContentFilter;
+  created_by?: string;
+  date_from?: string;
+  date_to?: string;
+  sort_by?: string;
+  sort_order?: 'asc' | 'desc';
+}
+
+export const downloadMailingsExport = async (
+  filters: MailingsExportFilters,
+  format: ExportFormat = 'xlsx',
+): Promise<void> => {
+  const response = await api.get<Blob>('/mailings/export', {
+    params: cleanParams({ ...filters, format }),
+    responseType: 'blob',
+  });
+  const header = response.headers['content-disposition'];
+  const filename = filenameFromDisposition(
+    typeof header === 'string' ? header : undefined,
+    datedFilename('Рассылки', format),
   );
   downloadBlob(response.data, filename);
 };

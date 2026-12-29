@@ -10,6 +10,22 @@ export const downloadBlob = (blob: Blob, filename: string): void => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+export const exportDateSuffix = (value: Date = new Date()): string => {
+  const day = String(value.getDate()).padStart(2, '0');
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const year = value.getFullYear();
+  return `${day}_${month}_${year}`;
+};
+
+export const datedFilename = (
+  prefix: string,
+  extension: string,
+  value: Date = new Date(),
+): string => {
+  const cleanExtension = extension.replace(/^\./, '');
+  return `${prefix}_${exportDateSuffix(value)}.${cleanExtension}`;
+};
+
 export const filenameFromDisposition = (header: string | undefined, fallback: string): string => {
   if (!header) return fallback;
   const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header);

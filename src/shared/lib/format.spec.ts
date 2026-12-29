@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { filenameFromDisposition } from '@/shared/lib/download';
+import { datedFilename, filenameFromDisposition } from '@/shared/lib/download';
 import {
   formatDuration,
   formatScore,
@@ -45,5 +45,11 @@ describe('filenameFromDisposition', () => {
 
   it('falls back when header is missing', () => {
     expect(filenameFromDisposition(undefined, 'products.csv')).toBe('products.csv');
+  });
+
+  it('builds dated Russian export filenames', () => {
+    const date = new Date(2026, 11, 29);
+    expect(datedFilename('Рассылки', 'xlsx', date)).toBe('Рассылки_29_12_2026.xlsx');
+    expect(datedFilename('Товары', '.csv', date)).toBe('Товары_29_12_2026.csv');
   });
 });
