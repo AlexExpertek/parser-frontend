@@ -61,6 +61,15 @@ describe('TasksTable', () => {
     const wrapper = mountTable([]);
 
     expect(wrapper.text()).toContain('Задач пока нет');
+    expect(wrapper.text()).toContain('Запустить');
     expect(wrapper.find('tbody tr').exists()).toBe(false);
+  });
+
+  it('renders full collection kind and combined stats', () => {
+    const wrapper = mountTable([{ ...task, id: 42, kind: 'full' }]);
+
+    expect(wrapper.text()).toContain('Полный сбор');
+    expect(wrapper.text()).toContain('10');
+    expect(wrapper.text()).toContain('2');
   });
 });
