@@ -1,0 +1,8 @@
+const trimTrailingSlash = (value: string): string => {
+  return value.replace(/\/+$/, '');
+};
+
+export const env = {
+  apiUrl: trimTrailingSlash(import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'),
+  wsUrl: trimTrailingSlash(import.meta.env.VITE_WS_URL ?? 'ws://127.0.0.1:8000'),
+} as const;
