@@ -1,0 +1,71 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Dependencies and build output
+node_modules
+dist
+dist-ssr
+*.local
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Caches
+.vite
+*.tsbuildinfo
+.eslintcache
+
+# Tests
+coverage
+test-results
+playwright-report
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Windows OS files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Editors and workspaces
+.fleet
+.zed
+.history
+*.code-workspace
+
+# Additional tool caches
+.sass-cache
+.stylelintcache
+.cache
+.turbo
+.parcel-cache
+.nyc_output
+.vitest
+playwright/.cache
+
+# Temporary files and rotated logs
+*.log.*
+*.tmp
+*.bak
+tmp/
+temp/
+
+# Local npm settings (may contain auth tokens)
+.npmrc
